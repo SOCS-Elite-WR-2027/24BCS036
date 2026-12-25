@@ -21,3 +21,6 @@
 # OS noise
 .DS_Store
 Thumbs.db
+
+# Local phase docs (untracked from Git)
+docs/
