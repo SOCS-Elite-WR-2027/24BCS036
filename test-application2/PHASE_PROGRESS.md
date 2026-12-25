@@ -1,11 +1,11 @@
 # BreakdownBuddy — Phase Progress Tracker
 
-Last updated: `2026-12-25` (Phase 14 provider availability and request management)
+Last updated: `2026-12-25` (Phase 15 tracking and ETA)
 
 - **Repository:** `https://github.com/SOCS-Elite-WR-2027/24BCS036.git`
 - **Branch:** `main` (tracking `origin/main`)
 - **Project Root:** `test-application2/`
-- **Current Phase:** `14` — Provider availability and request management
+- **Current Phase:** `15` — Tracking and ETA
 
 | Phase | Title | Status | Commit ID | Push Verified | Report |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -22,8 +22,8 @@ Last updated: `2026-12-25` (Phase 14 provider availability and request managemen
 | 11 | Service details and pricing | COMPLETED | `56f4788` | Yes (`origin/main`) | [PHASE_11.md](docs/phases/PHASE_11.md) |
 | 12 | Assistance booking | COMPLETED | `55abe9d` | Yes (`origin/main`) | [PHASE_12.md](docs/phases/PHASE_12.md) |
 | 13 | Provider registration and profiles | COMPLETED | `c29eab1` | Yes (`origin/main`) | [PHASE_13.md](docs/phases/PHASE_13.md) |
-| 14 | Provider availability and request management | COMPLETED | Pending current commit | Pending push | [PHASE_14.md](docs/phases/PHASE_14.md) |
-| 15 | Tracking and ETA | Pending | --- | --- | --- |
+| 14 | Provider availability and request management | COMPLETED | `ac8571e` | Yes (`origin/main`) | [PHASE_14.md](docs/phases/PHASE_14.md) |
+| 15 | Tracking and ETA | COMPLETED WITH WARNINGS | Pending current commit | Pending push | [PHASE_15.md](docs/phases/PHASE_15.md) |
 | 16 | Emergency contacts | Pending | --- | --- | --- |
 | 17 | DIY troubleshooting guides | Pending | --- | --- | --- |
 | 18 | Notifications | Pending | --- | --- | --- |
