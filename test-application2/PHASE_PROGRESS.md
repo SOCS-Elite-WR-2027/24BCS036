@@ -1,11 +1,11 @@
 # BreakdownBuddy — Phase Progress Tracker
 
-Last updated: `2026-12-25` (Phase 11 service details and pricing)
+Last updated: `2026-12-25` (Phase 12 assistance booking)
 
 - **Repository:** `https://github.com/SOCS-Elite-WR-2027/24BCS036.git`
 - **Branch:** `main` (tracking `origin/main`)
 - **Project Root:** `test-application2/`
-- **Current Phase:** `11` — Service details and pricing
+- **Current Phase:** `12` — Assistance booking
 
 | Phase | Title | Status | Commit ID | Push Verified | Report |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -19,8 +19,8 @@ Last updated: `2026-12-25` (Phase 11 service details and pricing)
 | 08 | Driver dashboard | COMPLETED | `f3e97b9` | Yes (`origin/main`) | [PHASE_08.md](docs/phases/PHASE_08.md) |
 | 09 | GPS and map foundation | COMPLETED WITH WARNINGS | `553009c` | Yes (`origin/main`) | [PHASE_09.md](docs/phases/PHASE_09.md) |
 | 10 | Nearby provider discovery | COMPLETED | `71a1e89` | Yes (`origin/main`) | [PHASE_10.md](docs/phases/PHASE_10.md) |
-| 11 | Service details and pricing | COMPLETED | Pending current commit | Pending push | [PHASE_11.md](docs/phases/PHASE_11.md) |
-| 12 | Assistance booking | Pending | --- | --- | --- |
+| 11 | Service details and pricing | COMPLETED | `56f4788` | Yes (`origin/main`) | [PHASE_11.md](docs/phases/PHASE_11.md) |
+| 12 | Assistance booking | COMPLETED | Pending current commit | Pending push | [PHASE_12.md](docs/phases/PHASE_12.md) |
 | 13 | Provider registration and profiles | Pending | --- | --- | --- |
 | 14 | Provider availability and request management | Pending | --- | --- | --- |
 | 15 | Tracking and ETA | Pending | --- | --- | --- |

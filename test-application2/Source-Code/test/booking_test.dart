@@ -1,0 +1,97 @@
+import 'package:breakdown_buddy/features/booking/booking_models.dart';
+import 'package:breakdown_buddy/features/location/location_models.dart';
+import 'package:breakdown_buddy/features/services/service_models.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('booking creation, duplicate prevention, and atomic acceptance', () {
+    final repo = BookingRepository();
+    final req = repo.createRequest(
+      authenticatedDriverId: 'd1',
+      serviceCategory: ServiceCategoryId.battery,
+      vehicleLabel: '2021 Honda Civic',
+      problemDescription: 'Car will not start, clicking sound.',
+      location: const SelectedLocation(label: 'MG Road', isManual: true),
+    );
+    expect(req.status, RequestStatus.pending);
+    expect(req.assignedProviderId, isNull);
+
+    // Duplicate active request blocked.
+    expect(
+      () => repo.createRequest(
+        authenticatedDriverId: 'd1',
+        serviceCategory: ServiceCategoryId.battery,
+        vehicleLabel: '2021 Honda Civic',
+        problemDescription: 'Duplicate request test',
+        location: const SelectedLocation(label: 'MG Road', isManual: true),
+      ),
+      throwsA(isA<BookingException>()),
+    );
+
+    // Ownership enforced.
+    expect(
+      () => repo.getByIdForActor(requestId: req.id, actorUserId: 'd2'),
+      throwsA(isA<BookingException>()),
+    );
+
+    // Unverified provider cannot accept.
+    expect(
+      () => repo.acceptRequest(
+        requestId: req.id,
+        providerId: 'prv_1',
+        providerUserId: 'p1',
+        isProviderVerified: false,
+      ),
+      throwsA(isA<BookingException>()),
+    );
+
+    // First verified provider wins.
+    final accepted = repo.acceptRequest(
+      requestId: req.id,
+      providerId: 'prv_1',
+      providerUserId: 'p1',
+      isProviderVerified: true,
+    );
+    expect(accepted.status, RequestStatus.accepted);
+
+    // Second provider cannot double-accept.
+    expect(
+      () => repo.acceptRequest(
+        requestId: req.id,
+        providerId: 'prv_2',
+        providerUserId: 'p2',
+        isProviderVerified: true,
+      ),
+      throwsA(isA<BookingException>()),
+    );
+
+    // Invalid jump pending/accepted -> completed blocked.
+    expect(
+      () => repo.transitionStatus(
+        requestId: req.id,
+        actorUserId: 'p1',
+        nextStatus: RequestStatus.completed,
+      ),
+      throwsA(isA<BookingException>()),
+    );
+
+    // Valid progression.
+    repo.transitionStatus(
+      requestId: req.id,
+      actorUserId: 'p1',
+      nextStatus: RequestStatus.enRoute,
+    );
+    repo.transitionStatus(
+      requestId: req.id,
+      actorUserId: 'p1',
+      nextStatus: RequestStatus.inProgress,
+    );
+    final done = repo.transitionStatus(
+      requestId: req.id,
+      actorUserId: 'p1',
+      nextStatus: RequestStatus.completed,
+    );
+    expect(done.status, RequestStatus.completed);
+    expect(done.history.length, 5);
+  });
+}
