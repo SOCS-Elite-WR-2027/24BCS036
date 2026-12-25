@@ -1,11 +1,11 @@
 # BreakdownBuddy — Phase Progress Tracker
 
-Last updated: `2026-12-25` (Phase 17 DIY troubleshooting guides)
+Last updated: `2026-12-25` (Phase 18 notifications)
 
 - **Repository:** `https://github.com/SOCS-Elite-WR-2027/24BCS036.git`
 - **Branch:** `main` (tracking `origin/main`)
 - **Project Root:** `test-application2/`
-- **Current Phase:** `17` — DIY troubleshooting guides
+- **Current Phase:** `18` — Notifications
 
 | Phase | Title | Status | Commit ID | Push Verified | Report |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -25,8 +25,8 @@ Last updated: `2026-12-25` (Phase 17 DIY troubleshooting guides)
 | 14 | Provider availability and request management | COMPLETED | `ac8571e` | Yes (`origin/main`) | [PHASE_14.md](docs/phases/PHASE_14.md) |
 | 15 | Tracking and ETA | COMPLETED WITH WARNINGS | `3a76712` | Yes (`origin/main`) | [PHASE_15.md](docs/phases/PHASE_15.md) |
 | 16 | Emergency contacts | COMPLETED | `dc93860` | Yes (`origin/main`) | [PHASE_16.md](docs/phases/PHASE_16.md) |
-| 17 | DIY troubleshooting guides | COMPLETED | Pending current commit | Pending push | [PHASE_17.md](docs/phases/PHASE_17.md) |
-| 18 | Notifications | Pending | --- | --- | --- |
+| 17 | DIY troubleshooting guides | COMPLETED | `f74eb8b` | Yes (`origin/main`) | [PHASE_17.md](docs/phases/PHASE_17.md) |
+| 18 | Notifications | COMPLETED WITH WARNINGS | Pending current commit | Pending push | [PHASE_18.md](docs/phases/PHASE_18.md) |
 | 19 | Backend API integration | Pending | --- | --- | --- |
 | 20 | Database integrity and migrations | Pending | --- | --- | --- |
 | 21 | Security and authorization audit | Pending | --- | --- | --- |
