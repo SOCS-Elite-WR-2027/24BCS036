@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../../core/navigation/app_routes.dart';
+import '../../core/storage/key_value_storage.dart';
 import 'auth_models.dart';
 
-/// In-memory auth repository for local development and tests.
+/// Local auth repository with optional [KeyValueStorage] persistence so
+/// created accounts and active sessions survive browser refresh.
 ///
 /// NOTE: Does NOT silently sign in on failure and does NOT store raw plaintext
 /// passwords in its record map. Replace with a real server-backed
@@ -14,19 +16,89 @@ class LocalAuthRepository implements AuthRepository {
   LocalAuthRepository({
     this.sessionDuration = const Duration(hours: 8),
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+    KeyValueStorage? storage,
+  })  : _clock = clock ?? DateTime.now,
+        _storage = storage ?? MemoryKeyValueStorage();
+
+  static const String _accountsKey = 'bb_local_accounts_v1';
+  static const String _sessionKey = 'bb_local_session_v1';
 
   final Duration sessionDuration;
   final DateTime Function() _clock;
+  final KeyValueStorage _storage;
   final Map<String, _StoredAccount> _accounts = {};
   AuthSession? _currentSession;
   int _counter = 0;
+  bool _loaded = false;
+
+  Future<void> _ensureLoaded() async {
+    if (_loaded) return;
+    _loaded = true;
+    final rawAccounts = await _storage.read(_accountsKey);
+    if (rawAccounts != null && rawAccounts.isNotEmpty) {
+      final decoded = jsonDecode(rawAccounts) as Map<String, dynamic>;
+      for (final entry in decoded.entries) {
+        final m = entry.value as Map<String, dynamic>;
+        _accounts[entry.key] = _StoredAccount(
+          userId: m['userId'] as String,
+          fullName: m['fullName'] as String,
+          salt: m['salt'] as String,
+          passwordDigest: m['passwordDigest'] as String,
+          role: UserRole.values.byName(m['role'] as String),
+        );
+        _counter++;
+      }
+    }
+
+    final rawSession = await _storage.read(_sessionKey);
+    if (rawSession != null && rawSession.isNotEmpty) {
+      final s = jsonDecode(rawSession) as Map<String, dynamic>;
+      _currentSession = AuthSession(
+        userId: s['userId'] as String,
+        email: s['email'] as String,
+        fullName: s['fullName'] as String,
+        role: UserRole.values.byName(s['role'] as String),
+        expiresAt: DateTime.parse(s['expiresAt'] as String),
+      );
+    }
+  }
+
+  Future<void> _persist() async {
+    final encodedAccounts = <String, Map<String, String>>{};
+    for (final entry in _accounts.entries) {
+      encodedAccounts[entry.key] = {
+        'userId': entry.value.userId,
+        'fullName': entry.value.fullName,
+        'salt': entry.value.salt,
+        'passwordDigest': entry.value.passwordDigest,
+        'role': entry.value.role.name,
+      };
+    }
+    await _storage.write(_accountsKey, jsonEncode(encodedAccounts));
+
+    final s = _currentSession;
+    if (s == null) {
+      await _storage.delete(_sessionKey);
+    } else {
+      await _storage.write(
+        _sessionKey,
+        jsonEncode({
+          'userId': s.userId,
+          'email': s.email,
+          'fullName': s.fullName,
+          'role': s.role.name,
+          'expiresAt': s.expiresAt.toIso8601String(),
+        }),
+      );
+    }
+  }
 
   @override
   Future<AuthSession> login({
     required String email,
     required String password,
   }) async {
+    await _ensureLoaded();
     final normalized = email.trim().toLowerCase();
     final record = _accounts[normalized];
     if (record == null || record.passwordDigest != _digest(record.salt, password)) {
@@ -43,6 +115,7 @@ class LocalAuthRepository implements AuthRepository {
       role: record.role,
       expiresAt: _clock().add(sessionDuration),
     );
+    await _persist();
     return _currentSession!;
   }
 
@@ -53,6 +126,7 @@ class LocalAuthRepository implements AuthRepository {
     required String password,
     UserRole role = UserRole.driver,
   }) async {
+    await _ensureLoaded();
     final normalized = email.trim().toLowerCase();
     if (_accounts.containsKey(normalized)) {
       throw const AuthException(
@@ -87,15 +161,18 @@ class LocalAuthRepository implements AuthRepository {
       role: role,
       expiresAt: _clock().add(sessionDuration),
     );
+    await _persist();
     return _currentSession!;
   }
 
   @override
   Future<AuthSession?> restoreSession() async {
+    await _ensureLoaded();
     final session = _currentSession;
     if (session == null) return null;
     if (session.isExpired(now: _clock())) {
       _currentSession = null;
+      await _persist();
       throw const AuthException(
         AuthErrorCode.sessionExpired,
         'Your session has expired. Please sign in again.',
@@ -106,7 +183,9 @@ class LocalAuthRepository implements AuthRepository {
 
   @override
   Future<void> logout() async {
+    await _ensureLoaded();
     _currentSession = null;
+    await _persist();
   }
 
   // Lightweight deterministic digest for local-only storage avoidance of

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/navigation/app_router.dart';
 import 'core/navigation/app_routes.dart';
+import 'core/storage/key_value_storage.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/auth/auth_screens.dart';
@@ -45,11 +46,13 @@ class BreakdownBuddyApp extends StatefulWidget {
 }
 
 class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
+  late final KeyValueStorage _storage = KeyValueStorage.platform();
+
   late final OnboardingStore _onboardingStore =
-      widget.onboardingStore ?? InMemoryOnboardingStore();
+      widget.onboardingStore ?? PersistentOnboardingStore(_storage);
 
   late final AuthController _authController = widget.authController ??
-      AuthController(repository: LocalAuthRepository());
+      AuthController(repository: LocalAuthRepository(storage: _storage));
 
   final DriverRepository _driverRepository = DriverRepository();
   final ProviderRepository _providerRepository = ProviderRepository();
@@ -72,6 +75,9 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
             onboardingStore: _onboardingStore,
             isAuthenticated: _authController.isAuthenticated,
             role: _authController.session?.role,
+            onBeforeResolve: _authController.restore,
+            isAuthenticatedProvider: () => _authController.isAuthenticated,
+            roleProvider: () => _authController.session?.role,
           ),
       AppRoutes.onboarding: (_) => OnboardingScreen(
             onboardingStore: _onboardingStore,

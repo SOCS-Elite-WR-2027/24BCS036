@@ -14,11 +14,17 @@ class SplashScreen extends StatefulWidget {
     required this.onboardingStore,
     required this.isAuthenticated,
     this.role,
+    this.onBeforeResolve,
+    this.isAuthenticatedProvider,
+    this.roleProvider,
   });
 
   final OnboardingStore onboardingStore;
   final bool isAuthenticated;
   final UserRole? role;
+  final Future<void> Function()? onBeforeResolve;
+  final bool Function()? isAuthenticatedProvider;
+  final UserRole? Function()? roleProvider;
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -35,10 +41,16 @@ class _SplashScreenState extends State<SplashScreen> {
 
   Future<void> _resolveNextRoute() async {
     try {
+      if (widget.onBeforeResolve != null) {
+        await widget.onBeforeResolve!();
+      }
       final completed = await widget.onboardingStore.hasCompletedOnboarding();
       if (!mounted) return;
-      final target = widget.isAuthenticated && widget.role != null
-          ? AppRoutes.homeForRole(widget.role!)
+      final authed =
+          widget.isAuthenticatedProvider?.call() ?? widget.isAuthenticated;
+      final currentRole = widget.roleProvider?.call() ?? widget.role;
+      final target = authed && currentRole != null
+          ? AppRoutes.homeForRole(currentRole)
           : (completed ? AppRoutes.login : AppRoutes.onboarding);
       Navigator.of(context).pushReplacementNamed(target);
     } catch (_) {

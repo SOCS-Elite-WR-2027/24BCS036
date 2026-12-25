@@ -1,4 +1,5 @@
 import 'package:breakdown_buddy/core/navigation/app_routes.dart';
+import 'package:breakdown_buddy/core/storage/key_value_storage.dart';
 import 'package:breakdown_buddy/features/auth/auth_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -69,5 +70,37 @@ void main() {
     await controller.restore();
     expect(controller.isAuthenticated, isFalse);
     expect(controller.errorMessage, contains('expired'));
+  });
+
+  test('created account and session persist across storage restart', () async {
+    final sharedStorage = MemoryKeyValueStorage();
+    final first = AuthController(
+      repository: LocalAuthRepository(storage: sharedStorage),
+    );
+    expect(
+      await first.register(
+        fullName: 'Persisted Driver',
+        email: 'persist@example.com',
+        password: 'Password123!',
+      ),
+      isTrue,
+    );
+
+    // Simulate browser refresh with a fresh repository + controller instance.
+    final second = AuthController(
+      repository: LocalAuthRepository(storage: sharedStorage),
+    );
+    await second.restore();
+    expect(second.isAuthenticated, isTrue);
+    expect(second.session?.email, 'persist@example.com');
+
+    await second.logout();
+    expect(
+      await second.login(
+        email: 'persist@example.com',
+        password: 'Password123!',
+      ),
+      isTrue,
+    );
   });
 }
