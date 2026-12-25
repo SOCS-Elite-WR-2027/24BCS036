@@ -1,11 +1,11 @@
 # BreakdownBuddy — Phase Progress Tracker
 
-Last updated: `2026-12-25` (Phase 15 tracking and ETA)
+Last updated: `2026-12-25` (Phase 16 emergency contacts)
 
 - **Repository:** `https://github.com/SOCS-Elite-WR-2027/24BCS036.git`
 - **Branch:** `main` (tracking `origin/main`)
 - **Project Root:** `test-application2/`
-- **Current Phase:** `15` — Tracking and ETA
+- **Current Phase:** `16` — Emergency contacts
 
 | Phase | Title | Status | Commit ID | Push Verified | Report |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -23,8 +23,8 @@ Last updated: `2026-12-25` (Phase 15 tracking and ETA)
 | 12 | Assistance booking | COMPLETED | `55abe9d` | Yes (`origin/main`) | [PHASE_12.md](docs/phases/PHASE_12.md) |
 | 13 | Provider registration and profiles | COMPLETED | `c29eab1` | Yes (`origin/main`) | [PHASE_13.md](docs/phases/PHASE_13.md) |
 | 14 | Provider availability and request management | COMPLETED | `ac8571e` | Yes (`origin/main`) | [PHASE_14.md](docs/phases/PHASE_14.md) |
-| 15 | Tracking and ETA | COMPLETED WITH WARNINGS | Pending current commit | Pending push | [PHASE_15.md](docs/phases/PHASE_15.md) |
-| 16 | Emergency contacts | Pending | --- | --- | --- |
+| 15 | Tracking and ETA | COMPLETED WITH WARNINGS | `3a76712` | Yes (`origin/main`) | [PHASE_15.md](docs/phases/PHASE_15.md) |
+| 16 | Emergency contacts | COMPLETED | Pending current commit | Pending push | [PHASE_16.md](docs/phases/PHASE_16.md) |
 | 17 | DIY troubleshooting guides | Pending | --- | --- | --- |
 | 18 | Notifications | Pending | --- | --- | --- |
 | 19 | Backend API integration | Pending | --- | --- | --- |
