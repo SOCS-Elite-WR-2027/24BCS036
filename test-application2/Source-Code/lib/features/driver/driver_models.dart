@@ -1,0 +1,186 @@
+import 'package:flutter/foundation.dart';
+
+class DriverProfile {
+  const DriverProfile({
+    required this.userId,
+    required this.fullName,
+    required this.email,
+    this.phone = '',
+  });
+
+  final String userId;
+  final String fullName;
+  final String email;
+  final String phone;
+
+  DriverProfile copyWith({String? fullName, String? phone}) {
+    return DriverProfile(
+      userId: userId,
+      fullName: fullName ?? this.fullName,
+      email: email,
+      phone: phone ?? this.phone,
+    );
+  }
+}
+
+class Vehicle {
+  const Vehicle({
+    required this.id,
+    required this.ownerUserId,
+    required this.make,
+    required this.model,
+    required this.year,
+    required this.plateNumber,
+    this.color = '',
+  });
+
+  final String id;
+  final String ownerUserId;
+  final String make;
+  final String model;
+  final int year;
+  final String plateNumber;
+  final String color;
+
+  Vehicle copyWith({
+    String? make,
+    String? model,
+    int? year,
+    String? plateNumber,
+    String? color,
+  }) {
+    return Vehicle(
+      id: id,
+      ownerUserId: ownerUserId,
+      make: make ?? this.make,
+      model: model ?? this.model,
+      year: year ?? this.year,
+      plateNumber: plateNumber ?? this.plateNumber,
+      color: color ?? this.color,
+    );
+  }
+
+  String get displayName => '$year $make $model';
+}
+
+class OwnershipException implements Exception {
+  const OwnershipException([this.message = 'Access denied to this record.']);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// Manages driver profile and vehicle records with strict ownership checks.
+class DriverRepository extends ChangeNotifier {
+  final Map<String, DriverProfile> _profiles = {};
+  final Map<String, Vehicle> _vehicles = {};
+  int _nextVehicleId = 1;
+
+  DriverProfile getProfile({
+    required String actingUserId,
+    required String fallbackName,
+    required String fallbackEmail,
+  }) {
+    return _profiles.putIfAbsent(
+      actingUserId,
+      () => DriverProfile(
+        userId: actingUserId,
+        fullName: fallbackName,
+        email: fallbackEmail,
+      ),
+    );
+  }
+
+  void updateProfile({
+    required String actingUserId,
+    required String targetUserId,
+    required String fullName,
+    String? phone,
+  }) {
+    if (actingUserId != targetUserId) {
+      throw const OwnershipException('Cannot modify another user profile.');
+    }
+    final existing = _profiles[targetUserId];
+    if (existing == null) {
+      throw const OwnershipException('Profile not found.');
+    }
+    _profiles[targetUserId] = existing.copyWith(
+      fullName: fullName.trim(),
+      phone: phone?.trim() ?? existing.phone,
+    );
+    notifyListeners();
+  }
+
+  List<Vehicle> listVehicles(String actingUserId) {
+    return _vehicles.values
+        .where((v) => v.ownerUserId == actingUserId)
+        .toList(growable: false);
+  }
+
+  Vehicle addVehicle({
+    required String actingUserId,
+    required String make,
+    required String model,
+    required int year,
+    required String plateNumber,
+    String color = '',
+  }) {
+    final id = 'veh_${_nextVehicleId++}';
+    final vehicle = Vehicle(
+      id: id,
+      ownerUserId: actingUserId,
+      make: make.trim(),
+      model: model.trim(),
+      year: year,
+      plateNumber: plateNumber.trim().toUpperCase(),
+      color: color.trim(),
+    );
+    _vehicles[id] = vehicle;
+    notifyListeners();
+    return vehicle;
+  }
+
+  void updateVehicle({
+    required String actingUserId,
+    required Vehicle updated,
+  }) {
+    final existing = _vehicles[updated.id];
+    if (existing == null || existing.ownerUserId != actingUserId) {
+      throw const OwnershipException('Cannot modify another user vehicle.');
+    }
+    _vehicles[updated.id] = updated.copyWith(
+      plateNumber: updated.plateNumber.trim().toUpperCase(),
+    );
+    notifyListeners();
+  }
+
+  void removeVehicle({
+    required String actingUserId,
+    required String vehicleId,
+  }) {
+    final existing = _vehicles[vehicleId];
+    if (existing == null || existing.ownerUserId != actingUserId) {
+      throw const OwnershipException('Cannot remove another user vehicle.');
+    }
+    _vehicles.remove(vehicleId);
+    notifyListeners();
+  }
+
+  static String? validatePhone(String? value) {
+    final trimmed = (value ?? '').trim();
+    if (trimmed.isEmpty) return null; // optional field
+    if (!RegExp(r'^[+0-9()\-\s]{7,20}$').hasMatch(trimmed)) {
+      return 'Enter a valid phone number.';
+    }
+    return null;
+  }
+
+  static String? validateYear(String? value) {
+    final year = int.tryParse((value ?? '').trim());
+    final maxYear = DateTime.now().year + 1;
+    if (year == null || year < 1950 || year > maxYear) {
+      return 'Enter a year between 1950 and $maxYear.';
+    }
+    return null;
+  }
+}
