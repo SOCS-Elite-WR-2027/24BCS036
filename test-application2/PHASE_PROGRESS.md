@@ -1,11 +1,11 @@
 # BreakdownBuddy — Phase Progress Tracker
 
-Last updated: `2026-12-25` (Phase 21 security and authorization audit)
+Last updated: `2026-12-25` (Phase 22 payment workflow — conditional)
 
 - **Repository:** `https://github.com/SOCS-Elite-WR-2027/24BCS036.git`
 - **Branch:** `main` (tracking `origin/main`)
 - **Project Root:** `test-application2/`
-- **Current Phase:** `21` — Security and authorization audit
+- **Current Phase:** `22` — Payment workflow (conditional)
 
 | Phase | Title | Status | Commit ID | Push Verified | Report |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -29,8 +29,8 @@ Last updated: `2026-12-25` (Phase 21 security and authorization audit)
 | 18 | Notifications | COMPLETED WITH WARNINGS | `f699208` | Yes (`origin/main`) | [PHASE_18.md](docs/phases/PHASE_18.md) |
 | 19 | Backend API integration | COMPLETED WITH WARNINGS | `4e3ccb3` | Yes (`origin/main`) | [PHASE_19.md](docs/phases/PHASE_19.md) |
 | 20 | Database integrity and migrations | COMPLETED WITH WARNINGS | `e6bd7cb` | Yes (`origin/main`) | [PHASE_20.md](docs/phases/PHASE_20.md) |
-| 21 | Security and authorization audit | COMPLETED WITH WARNINGS | Pending current commit | Pending push | [PHASE_21.md](docs/phases/PHASE_21.md) |
-| 22 | Payment workflow (conditional) | Pending | --- | --- | --- |
+| 21 | Security and authorization audit | COMPLETED WITH WARNINGS | `93e5bc7` | Yes (`origin/main`) | [PHASE_21.md](docs/phases/PHASE_21.md) |
+| 22 | Payment workflow (conditional) | BLOCKED (not configured) | Pending current commit | Pending push | [PHASE_22.md](docs/phases/PHASE_22.md) |
 | 23 | Integrated testing and regression | Pending | --- | --- | --- |
 | 24 | Android release preparation | Pending | --- | --- | --- |
 | 25 | Final integration and handover | Pending | --- | --- | --- |
