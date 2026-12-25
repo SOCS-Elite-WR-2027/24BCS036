@@ -5,9 +5,26 @@ import 'core/navigation/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/auth/auth_screens.dart';
+import 'features/booking/booking_models.dart';
+import 'features/booking/booking_screens.dart';
+import 'features/contacts/emergency_contacts.dart';
+import 'features/driver/driver_dashboard_screen.dart';
+import 'features/driver/driver_models.dart';
+import 'features/driver/driver_screens.dart';
+import 'features/guides/troubleshooting_guides.dart';
+import 'features/location/location_models.dart';
+import 'features/location/location_screen.dart';
+import 'features/notifications/notification_service.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/onboarding/onboarding_store.dart';
 import 'features/onboarding/splash_screen.dart';
+import 'features/payments/payments_screen.dart';
+import 'features/providers/nearby_providers_screen.dart';
+import 'features/providers/provider_dashboard_screen.dart';
+import 'features/providers/provider_models.dart';
+import 'features/providers/provider_profile_screen.dart';
+import 'features/services/service_details_screen.dart';
+import 'features/services/service_models.dart';
 
 void main() {
   runApp(const BreakdownBuddyApp());
@@ -34,6 +51,17 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
   late final AuthController _authController = widget.authController ??
       AuthController(repository: LocalAuthRepository());
 
+  final DriverRepository _driverRepository = DriverRepository();
+  final ProviderRepository _providerRepository = ProviderRepository();
+  final BookingRepository _bookingRepository = BookingRepository();
+  final EmergencyContactsRepository _contactsRepository =
+      EmergencyContactsRepository();
+  final NotificationService _notificationService = NotificationService();
+  final LocationService _locationService = const UnconfiguredLocationService();
+
+  ServiceCategoryId _selectedCategory = ServiceCategoryId.mechanic;
+  SelectedLocation? _selectedLocation;
+
   late final AppRouter _router = AppRouter(
     authProvider: () => RouteAuthContext(
       isAuthenticated: _authController.isAuthenticated,
@@ -51,6 +79,66 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
       AppRoutes.login: (_) => LoginScreen(authController: _authController),
       AppRoutes.register: (_) =>
           RegisterScreen(authController: _authController),
+      AppRoutes.driverDashboard: (ctx) => DriverDashboardScreen(
+            authController: _authController,
+            onCategorySelected: (cat) {
+              _selectedCategory = cat.id;
+              Navigator.of(ctx).pushNamed(AppRoutes.driverPricing);
+            },
+          ),
+      AppRoutes.driverProfile: (_) => DriverProfileScreen(
+            authController: _authController,
+            driverRepository: _driverRepository,
+          ),
+      AppRoutes.driverVehicles: (_) => DriverVehiclesScreen(
+            authController: _authController,
+            driverRepository: _driverRepository,
+          ),
+      AppRoutes.driverLocation: (ctx) => LocationScreen(
+            locationService: _locationService,
+            onLocationConfirmed: (loc) {
+              _selectedLocation = loc;
+              Navigator.of(ctx).pop();
+            },
+          ),
+      AppRoutes.driverProviders: (_) => NearbyProvidersScreen(
+            providerRepository: _providerRepository,
+            selectedService: _selectedCategory,
+            driverLocation: _selectedLocation?.coordinates,
+          ),
+      AppRoutes.driverPricing: (ctx) => ServiceDetailsScreen(
+            category: ServiceCatalog.byId(_selectedCategory),
+            onProceedToBooking: () =>
+                Navigator.of(ctx).pushNamed(AppRoutes.driverBooking),
+          ),
+      AppRoutes.driverBooking: (_) => BookingScreen(
+            authController: _authController,
+            bookingRepository: _bookingRepository,
+            initialCategory: _selectedCategory,
+          ),
+      AppRoutes.driverRequests: (_) => DriverRequestsScreen(
+            authController: _authController,
+            bookingRepository: _bookingRepository,
+          ),
+      AppRoutes.driverEmergencyContacts: (_) => EmergencyContactsScreen(
+            authController: _authController,
+            contactsRepository: _contactsRepository,
+          ),
+      AppRoutes.driverGuides: (_) => const TroubleshootingGuidesScreen(),
+      AppRoutes.driverNotifications: (_) => NotificationsScreen(
+            authController: _authController,
+            notificationService: _notificationService,
+          ),
+      AppRoutes.driverPayments: (_) => const PaymentsScreen(),
+      AppRoutes.providerDashboard: (_) => ProviderDashboardScreen(
+            authController: _authController,
+            providerRepository: _providerRepository,
+            bookingRepository: _bookingRepository,
+          ),
+      AppRoutes.providerProfile: (_) => ProviderProfileScreen(
+            authController: _authController,
+            providerRepository: _providerRepository,
+          ),
     },
   );
 
