@@ -45,76 +45,126 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Sign In')),
       body: SafeArea(
-        child: ListenableBuilder(
-          listenable: widget.authController,
-          builder: (context, _) {
-            final error = widget.authController.errorMessage;
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(AppTokens.spaceLg),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const StatusBadge(
-                      label: 'Local session mode — no remote auth server configured',
-                      tone: StatusTone.warning,
-                      icon: Icons.info_outline,
-                    ),
-                    const SizedBox(height: AppTokens.spaceMd),
-                    AppCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (error != null) ...[
-                            Text(
-                              error,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppTokens.maxAuthWidth),
+            child: ListenableBuilder(
+              listenable: widget.authController,
+              builder: (context, _) {
+                final error = widget.authController.errorMessage;
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(AppTokens.spaceLg),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            padding: const EdgeInsets.all(AppTokens.spaceMd),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary
+                                  .withValues(alpha: 0.14),
+                              shape: BoxShape.circle,
                             ),
-                            const SizedBox(height: AppTokens.spaceSm),
-                          ],
-                          AppTextField(
-                            label: 'Email',
-                            controller: _emailController,
-                            keyboardType: TextInputType.emailAddress,
-                            prefixIcon: Icons.email_outlined,
-                            validator: AuthController.validateEmail,
+                            child: Icon(
+                              Icons.car_repair_outlined,
+                              size: 40,
+                              color: theme.colorScheme.primary,
+                            ),
                           ),
-                          const SizedBox(height: AppTokens.spaceMd),
-                          AppTextField(
-                            label: 'Password',
-                            controller: _passwordController,
-                            obscureText: true,
-                            prefixIcon: Icons.lock_outline,
-                            validator: AuthController.validatePassword,
+                        ),
+                        const SizedBox(height: AppTokens.spaceMd),
+                        Text(
+                          'Welcome back to BreakdownBuddy',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
-                          const SizedBox(height: AppTokens.spaceLg),
-                          AppButton(
-                            label: 'Sign In',
-                            expand: true,
-                            isLoading: widget.authController.isBusy,
-                            onPressed: _submit,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: AppTokens.spaceXs),
+                        Text(
+                          'Sign in to request roadside assistance or manage jobs.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
-                        ],
-                      ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: AppTokens.spaceMd),
+                        const Center(
+                          child: StatusBadge(
+                            label: 'Local session mode — no remote auth server configured',
+                            tone: StatusTone.warning,
+                            icon: Icons.info_outline,
+                          ),
+                        ),
+                        const SizedBox(height: AppTokens.spaceMd),
+                        AppCard(
+                          padding: const EdgeInsets.all(AppTokens.spaceLg),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (error != null) ...[
+                                Container(
+                                  padding: const EdgeInsets.all(AppTokens.spaceSm),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.errorContainer,
+                                    borderRadius: BorderRadius.circular(
+                                      AppTokens.radiusSm,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    error,
+                                    style: TextStyle(
+                                      color: theme.colorScheme.onErrorContainer,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: AppTokens.spaceMd),
+                              ],
+                              AppTextField(
+                                label: 'Email',
+                                controller: _emailController,
+                                keyboardType: TextInputType.emailAddress,
+                                prefixIcon: Icons.email_outlined,
+                                validator: AuthController.validateEmail,
+                              ),
+                              const SizedBox(height: AppTokens.spaceMd),
+                              AppTextField(
+                                label: 'Password',
+                                controller: _passwordController,
+                                obscureText: true,
+                                prefixIcon: Icons.lock_outline,
+                                validator: AuthController.validatePassword,
+                              ),
+                              const SizedBox(height: AppTokens.spaceLg),
+                              AppButton(
+                                label: 'Sign In',
+                                expand: true,
+                                isLoading: widget.authController.isBusy,
+                                onPressed: _submit,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: AppTokens.spaceMd),
+                        AppButton(
+                          label: 'Need an account? Create one',
+                          variant: AppButtonVariant.text,
+                          onPressed: () => Navigator.of(context)
+                              .pushReplacementNamed(AppRoutes.register),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: AppTokens.spaceMd),
-                    AppButton(
-                      label: 'Need an account? Create one',
-                      variant: AppButtonVariant.text,
-                      onPressed: () => Navigator.of(context)
-                          .pushReplacementNamed(AppRoutes.register),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+                  ),
+                );
+              },
+            ),
+          ),
         ),
       ),
     );
@@ -162,95 +212,127 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Create Account')),
       body: SafeArea(
-        child: ListenableBuilder(
-          listenable: widget.authController,
-          builder: (context, _) {
-            final error = widget.authController.errorMessage;
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(AppTokens.spaceLg),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (error != null) ...[
-                            Text(
-                              error,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppTokens.maxAuthWidth),
+            child: ListenableBuilder(
+              listenable: widget.authController,
+              builder: (context, _) {
+                final error = widget.authController.errorMessage;
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(AppTokens.spaceLg),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Join BreakdownBuddy',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: AppTokens.spaceXs),
+                        Text(
+                          'Choose Driver for roadside help or Provider to assist stranded drivers.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: AppTokens.spaceMd),
+                        AppCard(
+                          padding: const EdgeInsets.all(AppTokens.spaceLg),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (error != null) ...[
+                                Container(
+                                  padding: const EdgeInsets.all(AppTokens.spaceSm),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.errorContainer,
+                                    borderRadius: BorderRadius.circular(
+                                      AppTokens.radiusSm,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    error,
+                                    style: TextStyle(
+                                      color: theme.colorScheme.onErrorContainer,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: AppTokens.spaceMd),
+                              ],
+                              AppTextField(
+                                label: 'Full name',
+                                controller: _nameController,
+                                prefixIcon: Icons.person_outline,
+                                validator: AuthController.validateName,
                               ),
-                            ),
-                            const SizedBox(height: AppTokens.spaceSm),
-                          ],
-                          AppTextField(
-                            label: 'Full name',
-                            controller: _nameController,
-                            prefixIcon: Icons.person_outline,
-                            validator: AuthController.validateName,
-                          ),
-                          const SizedBox(height: AppTokens.spaceMd),
-                          AppTextField(
-                            label: 'Email',
-                            controller: _emailController,
-                            keyboardType: TextInputType.emailAddress,
-                            prefixIcon: Icons.email_outlined,
-                            validator: AuthController.validateEmail,
-                          ),
-                          const SizedBox(height: AppTokens.spaceMd),
-                          AppTextField(
-                            label: 'Password (8+ characters)',
-                            controller: _passwordController,
-                            obscureText: true,
-                            prefixIcon: Icons.lock_outline,
-                            validator: AuthController.validatePassword,
-                          ),
-                          const SizedBox(height: AppTokens.spaceMd),
-                          SegmentedButton<UserRole>(
-                            segments: const [
-                              ButtonSegment(
-                                value: UserRole.driver,
-                                label: Text('Driver'),
-                                icon: Icon(Icons.directions_car_outlined),
+                              const SizedBox(height: AppTokens.spaceMd),
+                              AppTextField(
+                                label: 'Email',
+                                controller: _emailController,
+                                keyboardType: TextInputType.emailAddress,
+                                prefixIcon: Icons.email_outlined,
+                                validator: AuthController.validateEmail,
                               ),
-                              ButtonSegment(
-                                value: UserRole.provider,
-                                label: Text('Provider'),
-                                icon: Icon(Icons.build_outlined),
+                              const SizedBox(height: AppTokens.spaceMd),
+                              AppTextField(
+                                label: 'Password (8+ characters)',
+                                controller: _passwordController,
+                                obscureText: true,
+                                prefixIcon: Icons.lock_outline,
+                                validator: AuthController.validatePassword,
+                              ),
+                              const SizedBox(height: AppTokens.spaceMd),
+                              SegmentedButton<UserRole>(
+                                segments: const [
+                                  ButtonSegment(
+                                    value: UserRole.driver,
+                                    label: Text('Driver'),
+                                    icon: Icon(Icons.directions_car_outlined),
+                                  ),
+                                  ButtonSegment(
+                                    value: UserRole.provider,
+                                    label: Text('Provider'),
+                                    icon: Icon(Icons.build_outlined),
+                                  ),
+                                ],
+                                selected: {_role},
+                                onSelectionChanged: (values) =>
+                                    setState(() => _role = values.first),
+                              ),
+                              const SizedBox(height: AppTokens.spaceLg),
+                              AppButton(
+                                label: 'Create Account',
+                                expand: true,
+                                isLoading: widget.authController.isBusy,
+                                onPressed: _submit,
                               ),
                             ],
-                            selected: {_role},
-                            onSelectionChanged: (values) =>
-                                setState(() => _role = values.first),
                           ),
-                          const SizedBox(height: AppTokens.spaceLg),
-                          AppButton(
-                            label: 'Create Account',
-                            expand: true,
-                            isLoading: widget.authController.isBusy,
-                            onPressed: _submit,
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: AppTokens.spaceMd),
+                        AppButton(
+                          label: 'Already have an account? Sign in',
+                          variant: AppButtonVariant.text,
+                          onPressed: () => Navigator.of(context)
+                              .pushReplacementNamed(AppRoutes.login),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: AppTokens.spaceMd),
-                    AppButton(
-                      label: 'Already have an account? Sign in',
-                      variant: AppButtonVariant.text,
-                      onPressed: () => Navigator.of(context)
-                          .pushReplacementNamed(AppRoutes.login),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+                  ),
+                );
+              },
+            ),
+          ),
         ),
       ),
     );
