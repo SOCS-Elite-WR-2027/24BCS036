@@ -1,11 +1,11 @@
 # BreakdownBuddy — Phase Progress Tracker
 
-Last updated: `2026-12-25` (Phase 05 splash and onboarding)
+Last updated: `2026-12-25` (Phase 06 authentication and session management)
 
 - **Repository:** `https://github.com/SOCS-Elite-WR-2027/24BCS036.git`
 - **Branch:** `main` (tracking `origin/main`)
 - **Project Root:** `test-application2/`
-- **Current Phase:** `05` — Splash and onboarding
+- **Current Phase:** `06` — Authentication and session management
 
 | Phase | Title | Status | Commit ID | Push Verified | Report |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -13,8 +13,8 @@ Last updated: `2026-12-25` (Phase 05 splash and onboarding)
 | 02 | Environment and dependency baseline | COMPLETED WITH WARNINGS | `756f24b` | Yes (`origin/main`) | [PHASE_02.md](docs/phases/PHASE_02.md) |
 | 03 | UI design system | COMPLETED | `8de4428` | Yes (`origin/main`) | [PHASE_03.md](docs/phases/PHASE_03.md) |
 | 04 | Navigation and screen structure | COMPLETED | `e9f7e29` | Yes (`origin/main`) | [PHASE_04.md](docs/phases/PHASE_04.md) |
-| 05 | Splash and onboarding | COMPLETED | Pending current commit | Pending push | [PHASE_05.md](docs/phases/PHASE_05.md) |
-| 06 | Authentication and session management | Pending | --- | --- | --- |
+| 05 | Splash and onboarding | COMPLETED | `ea90329` | Yes (`origin/main`) | [PHASE_05.md](docs/phases/PHASE_05.md) |
+| 06 | Authentication and session management | COMPLETED WITH WARNINGS | Pending current commit | Pending push | [PHASE_06.md](docs/phases/PHASE_06.md) |
 | 07 | Driver profile and vehicles | Pending | --- | --- | --- |
 | 08 | Driver dashboard | Pending | --- | --- | --- |
 | 09 | GPS and map foundation | Pending | --- | --- | --- |

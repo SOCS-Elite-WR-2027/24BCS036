@@ -1,0 +1,258 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/navigation/app_routes.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_card.dart';
+import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/state_views.dart';
+import 'auth_controller.dart';
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({
+    super.key,
+    required this.authController,
+  });
+
+  final AuthController authController;
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final ok = await widget.authController.login(
+      email: _emailController.text,
+      password: _passwordController.text,
+    );
+    if (!mounted || !ok) return;
+    final role = widget.authController.session!.role;
+    Navigator.of(context).pushReplacementNamed(AppRoutes.homeForRole(role));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Sign In')),
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: widget.authController,
+          builder: (context, _) {
+            final error = widget.authController.errorMessage;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(AppTokens.spaceLg),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const StatusBadge(
+                      label: 'Local session mode — no remote auth server configured',
+                      tone: StatusTone.warning,
+                      icon: Icons.info_outline,
+                    ),
+                    const SizedBox(height: AppTokens.spaceMd),
+                    AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (error != null) ...[
+                            Text(
+                              error,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                            const SizedBox(height: AppTokens.spaceSm),
+                          ],
+                          AppTextField(
+                            label: 'Email',
+                            controller: _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            prefixIcon: Icons.email_outlined,
+                            validator: AuthController.validateEmail,
+                          ),
+                          const SizedBox(height: AppTokens.spaceMd),
+                          AppTextField(
+                            label: 'Password',
+                            controller: _passwordController,
+                            obscureText: true,
+                            prefixIcon: Icons.lock_outline,
+                            validator: AuthController.validatePassword,
+                          ),
+                          const SizedBox(height: AppTokens.spaceLg),
+                          AppButton(
+                            label: 'Sign In',
+                            expand: true,
+                            isLoading: widget.authController.isBusy,
+                            onPressed: _submit,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppTokens.spaceMd),
+                    AppButton(
+                      label: 'Need an account? Create one',
+                      variant: AppButtonVariant.text,
+                      onPressed: () => Navigator.of(context)
+                          .pushReplacementNamed(AppRoutes.register),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class RegisterScreen extends StatefulWidget {
+  const RegisterScreen({
+    super.key,
+    required this.authController,
+  });
+
+  final AuthController authController;
+
+  @override
+  State<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends State<RegisterScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  UserRole _role = UserRole.driver;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final ok = await widget.authController.register(
+      fullName: _nameController.text,
+      email: _emailController.text,
+      password: _passwordController.text,
+      role: _role,
+    );
+    if (!mounted || !ok) return;
+    Navigator.of(context).pushReplacementNamed(AppRoutes.homeForRole(_role));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Create Account')),
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: widget.authController,
+          builder: (context, _) {
+            final error = widget.authController.errorMessage;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(AppTokens.spaceLg),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (error != null) ...[
+                            Text(
+                              error,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                            const SizedBox(height: AppTokens.spaceSm),
+                          ],
+                          AppTextField(
+                            label: 'Full name',
+                            controller: _nameController,
+                            prefixIcon: Icons.person_outline,
+                            validator: AuthController.validateName,
+                          ),
+                          const SizedBox(height: AppTokens.spaceMd),
+                          AppTextField(
+                            label: 'Email',
+                            controller: _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            prefixIcon: Icons.email_outlined,
+                            validator: AuthController.validateEmail,
+                          ),
+                          const SizedBox(height: AppTokens.spaceMd),
+                          AppTextField(
+                            label: 'Password (8+ characters)',
+                            controller: _passwordController,
+                            obscureText: true,
+                            prefixIcon: Icons.lock_outline,
+                            validator: AuthController.validatePassword,
+                          ),
+                          const SizedBox(height: AppTokens.spaceMd),
+                          SegmentedButton<UserRole>(
+                            segments: const [
+                              ButtonSegment(
+                                value: UserRole.driver,
+                                label: Text('Driver'),
+                                icon: Icon(Icons.directions_car_outlined),
+                              ),
+                              ButtonSegment(
+                                value: UserRole.provider,
+                                label: Text('Provider'),
+                                icon: Icon(Icons.build_outlined),
+                              ),
+                            ],
+                            selected: {_role},
+                            onSelectionChanged: (values) =>
+                                setState(() => _role = values.first),
+                          ),
+                          const SizedBox(height: AppTokens.spaceLg),
+                          AppButton(
+                            label: 'Create Account',
+                            expand: true,
+                            isLoading: widget.authController.isBusy,
+                            onPressed: _submit,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppTokens.spaceMd),
+                    AppButton(
+                      label: 'Already have an account? Sign in',
+                      variant: AppButtonVariant.text,
+                      onPressed: () => Navigator.of(context)
+                          .pushReplacementNamed(AppRoutes.login),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
