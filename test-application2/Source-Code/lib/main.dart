@@ -61,7 +61,7 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
   final EmergencyContactsRepository _contactsRepository =
       EmergencyContactsRepository();
   final NotificationService _notificationService = NotificationService();
-  final LocationService _locationService = const UnconfiguredLocationService();
+  final LocationService _locationService = LocationService.platform();
 
   ServiceCategoryId _selectedCategory = ServiceCategoryId.mechanic;
   SelectedLocation? _selectedLocation;
@@ -123,7 +123,10 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
       AppRoutes.driverBooking: (_) => BookingScreen(
             authController: _authController,
             bookingRepository: _bookingRepository,
+            providerRepository: _providerRepository,
+            notificationService: _notificationService,
             initialCategory: _selectedCategory,
+            initialLocation: _selectedLocation,
           ),
       AppRoutes.driverRequests: (_) => DriverRequestsScreen(
             authController: _authController,
@@ -147,6 +150,7 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
             authController: _authController,
             providerRepository: _providerRepository,
             bookingRepository: _bookingRepository,
+            notificationService: _notificationService,
           ),
       AppRoutes.providerProfile: (_) => ProviderProfileScreen(
             authController: _authController,

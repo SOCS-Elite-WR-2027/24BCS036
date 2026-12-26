@@ -1,5 +1,8 @@
 import 'dart:math' as math;
 
+import 'browser_location_stub.dart'
+    if (dart.library.js_interop) 'browser_location_web.dart';
+
 enum LocationPermissionState {
   notRequested,
   granted,
@@ -88,6 +91,8 @@ class LocationResult {
 abstract class LocationService {
   Future<LocationResult> requestCurrentLocation();
   bool get isMapProviderConfigured;
+
+  factory LocationService.platform() => createPlatformLocationService();
 }
 
 /// Honest fallback used when no native GPS/map provider is configured.

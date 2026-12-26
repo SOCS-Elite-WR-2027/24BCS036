@@ -7,6 +7,8 @@ import '../../core/widgets/app_card.dart';
 import '../../core/widgets/state_views.dart';
 import '../auth/auth_controller.dart';
 import '../booking/booking_models.dart';
+import '../location/map_links.dart';
+import '../notifications/notification_service.dart';
 import '../services/service_models.dart';
 import 'provider_models.dart';
 
@@ -16,11 +18,13 @@ class ProviderDashboardScreen extends StatelessWidget {
     required this.authController,
     required this.providerRepository,
     required this.bookingRepository,
+    this.notificationService,
   });
 
   final AuthController authController;
   final ProviderRepository providerRepository;
   final BookingRepository bookingRepository;
+  final NotificationService? notificationService;
 
   @override
   Widget build(BuildContext context) {
@@ -163,12 +167,20 @@ class ProviderDashboardScreen extends StatelessWidget {
                                     ? 'Accept Request'
                                     : 'Verification required',
                                 onPressed: isVerified
-                                    ? () => bookingRepository.acceptRequest(
+                                    ? () {
+                                        bookingRepository.acceptRequest(
                                           requestId: r.id,
                                           providerId: profile.id,
                                           providerUserId: uid,
                                           isProviderVerified: true,
-                                        )
+                                        );
+                                        notificationService?.emit(
+                                          recipientUserId: r.driverUserId,
+                                          requestId: r.id,
+                                          eventType: NotificationEventType
+                                              .providerAssigned,
+                                        );
+                                      }
                                     : null,
                               ),
                             ],
@@ -215,18 +227,45 @@ class ProviderDashboardScreen extends StatelessWidget {
                                 ],
                               ),
                               Text('Location: ${r.location.label}'),
-                              if (next != null) ...[
-                                const SizedBox(height: AppTokens.spaceSm),
-                                AppButton(
-                                  label: 'Mark ${next.name}',
-                                  onPressed: () =>
-                                      bookingRepository.transitionStatus(
-                                    requestId: r.id,
-                                    actorUserId: uid,
-                                    nextStatus: next,
+                              const SizedBox(height: AppTokens.spaceSm),
+                              Wrap(
+                                spacing: AppTokens.spaceSm,
+                                children: [
+                                  AppButton(
+                                    label: 'Directions (Google Maps)',
+                                    icon: Icons.directions_outlined,
+                                    variant: AppButtonVariant.secondary,
+                                    onPressed: () => MapLinks.openExternal(
+                                      MapLinks.googleMapsDirectionsUri(
+                                        destinationLabel: r.location.label,
+                                        coordinates: r.location.coordinates,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                  if (next != null)
+                                    AppButton(
+                                      label: 'Mark ${next.name}',
+                                      onPressed: () {
+                                        bookingRepository.transitionStatus(
+                                          requestId: r.id,
+                                          actorUserId: uid,
+                                          nextStatus: next,
+                                        );
+                                        notificationService?.emit(
+                                          recipientUserId: r.driverUserId,
+                                          requestId: r.id,
+                                          eventType:
+                                              next == RequestStatus.completed
+                                                  ? NotificationEventType
+                                                      .serviceCompleted
+                                                  : NotificationEventType
+                                                      .statusUpdated,
+                                          customDedupeSuffix: next.name,
+                                        );
+                                      },
+                                    ),
+                                ],
+                              ),
                             ],
                           ),
                         ),

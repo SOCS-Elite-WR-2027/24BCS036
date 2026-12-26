@@ -113,7 +113,15 @@ class _LocationScreenState extends State<LocationScreen> {
       _gpsMessage = result.message;
     });
     if (result.location != null) {
-      widget.onLocationConfirmed?.call(result.location!);
+      final loc = result.location!;
+      setState(() {
+        _labelCtrl.text = loc.label;
+        if (loc.coordinates != null) {
+          _latCtrl.text = loc.coordinates!.latitude.toStringAsFixed(6);
+          _lngCtrl.text = loc.coordinates!.longitude.toStringAsFixed(6);
+        }
+      });
+      widget.onLocationConfirmed?.call(loc);
     }
   }
 
