@@ -6,24 +6,30 @@ import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/state_views.dart';
 import '../auth/auth_controller.dart';
+import '../location/location_models.dart';
+import '../location/map_links.dart';
 import '../services/service_models.dart';
 
-/// Driver home screen presenting an emergency hero banner, responsive
-/// roadside assistance category grid, quick actions, and bottom navigation.
+/// Driver home screen presenting an emergency hero banner, Google Maps
+/// location bar, responsive roadside category grid, unique SOS tools,
+/// and bottom navigation.
 class DriverDashboardScreen extends StatelessWidget {
   const DriverDashboardScreen({
     super.key,
     required this.authController,
+    this.selectedLocation,
     this.onCategorySelected,
   });
 
   final AuthController authController;
+  final SelectedLocation? selectedLocation;
   final ValueChanged<AssistanceCategory>? onCategorySelected;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final name = authController.session?.fullName ?? 'Driver';
+    final locLabel = selectedLocation?.label;
 
     return Scaffold(
       appBar: AppBar(
@@ -35,6 +41,12 @@ class DriverDashboardScreen extends StatelessWidget {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'SOS & Safety Toolkit',
+            icon: const Icon(Icons.sos_outlined),
+            onPressed: () =>
+                Navigator.of(context).pushNamed(AppRoutes.driverSosToolkit),
+          ),
           IconButton(
             tooltip: 'Notifications',
             icon: const Icon(Icons.notifications_outlined),
@@ -62,7 +74,7 @@ class DriverDashboardScreen extends StatelessWidget {
             case 1:
               Navigator.of(context).pushNamed(AppRoutes.driverRequests);
             case 2:
-              Navigator.of(context).pushNamed(AppRoutes.driverGuides);
+              Navigator.of(context).pushNamed(AppRoutes.driverSosToolkit);
             case 3:
               Navigator.of(context).pushNamed(AppRoutes.driverProfile);
           }
@@ -79,9 +91,9 @@ class DriverDashboardScreen extends StatelessWidget {
             label: 'Requests',
           ),
           NavigationDestination(
-            icon: Icon(Icons.shield_outlined),
-            selectedIcon: Icon(Icons.shield),
-            label: 'Safety',
+            icon: Icon(Icons.sos_outlined),
+            selectedIcon: Icon(Icons.sos),
+            label: 'SOS',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
@@ -126,7 +138,7 @@ class DriverDashboardScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: AppTokens.spaceXs),
                       Text(
-                        'Stranded or need roadside help? Pick a category below to review estimates and request verified assistance.',
+                        'Pin your location with Google Maps, run the roadside safety checklist, or request verified assistance.',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -139,14 +151,81 @@ class DriverDashboardScreen extends StatelessWidget {
                         children: [
                           AppButton(
                             label: 'Request Assistance',
-                            icon: Icons.sos_outlined,
+                            icon: Icons.build_outlined,
                             onPressed: () => Navigator.of(context)
                                 .pushNamed(AppRoutes.driverBooking),
+                          ),
+                          AppButton(
+                            label: 'SOS Toolkit',
+                            icon: Icons.sos_outlined,
+                            variant: AppButtonVariant.danger,
+                            onPressed: () => Navigator.of(context)
+                                .pushNamed(AppRoutes.driverSosToolkit),
                           ),
                           const StatusBadge(
                             label: 'Live availability verified per request',
                             tone: StatusTone.info,
                             icon: Icons.info_outline,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppTokens.spaceMd),
+                // Google Maps Location Bar
+                AppCard(
+                  child: Wrap(
+                    spacing: AppTokens.spaceMd,
+                    runSpacing: AppTokens.spaceSm,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: AppTokens.spaceSm),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                locLabel ?? 'Breakdown Location Not Set',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                'Tap to pin landmark or open in Google Maps',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      Wrap(
+                        spacing: AppTokens.spaceSm,
+                        children: [
+                          AppButton(
+                            label: locLabel == null ? 'Set Location' : 'Edit',
+                            variant: AppButtonVariant.secondary,
+                            onPressed: () => Navigator.of(context)
+                                .pushNamed(AppRoutes.driverLocation),
+                          ),
+                          AppButton(
+                            label: 'Google Maps',
+                            icon: Icons.open_in_new,
+                            variant: AppButtonVariant.text,
+                            onPressed: () {
+                              final uri = MapLinks.googleMapsSearchUri(
+                                query: locLabel ?? 'roadside assistance near me',
+                                coordinates: selectedLocation?.coordinates,
+                              );
+                              MapLinks.openExternal(uri);
+                            },
                           ),
                         ],
                       ),
@@ -257,6 +336,12 @@ class DriverDashboardScreen extends StatelessWidget {
                   runSpacing: AppTokens.spaceSm,
                   children: [
                     ActionChip(
+                      avatar: const Icon(Icons.sos_outlined, size: 18),
+                      label: const Text('SOS & Share Map'),
+                      onPressed: () => Navigator.of(context)
+                          .pushNamed(AppRoutes.driverSosToolkit),
+                    ),
+                    ActionChip(
                       avatar: const Icon(Icons.directions_car_outlined, size: 18),
                       label: const Text('My Vehicles'),
                       onPressed: () => Navigator.of(context)
@@ -264,7 +349,7 @@ class DriverDashboardScreen extends StatelessWidget {
                     ),
                     ActionChip(
                       avatar: const Icon(Icons.location_on_outlined, size: 18),
-                      label: const Text('Location & Map'),
+                      label: const Text('Location & Google Maps'),
                       onPressed: () => Navigator.of(context)
                           .pushNamed(AppRoutes.driverLocation),
                     ),

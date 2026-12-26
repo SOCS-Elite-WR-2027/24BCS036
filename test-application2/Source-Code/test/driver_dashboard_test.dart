@@ -29,6 +29,8 @@ void main() {
       expect(find.text(c.title), findsOneWidget);
     }
 
+    await tester.ensureVisible(find.text('Towing'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Towing'));
     expect(selected, ServiceCategoryId.towing);
   });

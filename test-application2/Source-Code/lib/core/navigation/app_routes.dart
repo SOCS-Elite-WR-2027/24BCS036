@@ -20,6 +20,7 @@ abstract final class AppRoutes {
   static const String driverTracking = '/driver/tracking';
   static const String driverEmergencyContacts = '/driver/emergency-contacts';
   static const String driverGuides = '/driver/guides';
+  static const String driverSosToolkit = '/driver/sos-toolkit';
   static const String driverNotifications = '/driver/notifications';
   static const String driverPayments = '/driver/payments';
 

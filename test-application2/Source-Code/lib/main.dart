@@ -24,6 +24,7 @@ import 'features/providers/nearby_providers_screen.dart';
 import 'features/providers/provider_dashboard_screen.dart';
 import 'features/providers/provider_models.dart';
 import 'features/providers/provider_profile_screen.dart';
+import 'features/safety/sos_toolkit_screen.dart';
 import 'features/services/service_details_screen.dart';
 import 'features/services/service_models.dart';
 
@@ -87,6 +88,7 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
           RegisterScreen(authController: _authController),
       AppRoutes.driverDashboard: (ctx) => DriverDashboardScreen(
             authController: _authController,
+            selectedLocation: _selectedLocation,
             onCategorySelected: (cat) {
               _selectedCategory = cat.id;
               Navigator.of(ctx).pushNamed(AppRoutes.driverPricing);
@@ -102,8 +104,9 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
           ),
       AppRoutes.driverLocation: (ctx) => LocationScreen(
             locationService: _locationService,
+            initialLocation: _selectedLocation,
             onLocationConfirmed: (loc) {
-              _selectedLocation = loc;
+              setState(() => _selectedLocation = loc);
               Navigator.of(ctx).pop();
             },
           ),
@@ -131,6 +134,10 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
             contactsRepository: _contactsRepository,
           ),
       AppRoutes.driverGuides: (_) => const TroubleshootingGuidesScreen(),
+      AppRoutes.driverSosToolkit: (_) => SosToolkitScreen(
+            selectedLocation: _selectedLocation,
+            driverName: _authController.session?.fullName ?? 'Driver',
+          ),
       AppRoutes.driverNotifications: (_) => NotificationsScreen(
             authController: _authController,
             notificationService: _notificationService,
