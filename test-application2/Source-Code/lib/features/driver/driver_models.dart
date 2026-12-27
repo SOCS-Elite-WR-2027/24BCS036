@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+
+import '../../core/storage/key_value_storage.dart';
 
 class DriverProfile {
   const DriverProfile({
@@ -70,11 +74,84 @@ class OwnershipException implements Exception {
   String toString() => message;
 }
 
-/// Manages driver profile and vehicle records with strict ownership checks.
+/// Manages driver profile and vehicle records with strict ownership checks,
+/// persisted via [KeyValueStorage].
 class DriverRepository extends ChangeNotifier {
+  DriverRepository({KeyValueStorage? storage})
+      : _storage = storage ?? MemoryKeyValueStorage();
+
+  static const String _storageKey = 'bb_driver_data_v1';
+  final KeyValueStorage _storage;
   final Map<String, DriverProfile> _profiles = {};
   final Map<String, Vehicle> _vehicles = {};
   int _nextVehicleId = 1;
+  bool _loaded = false;
+
+  Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    final raw = await _storage.read(_storageKey);
+    if (raw == null || raw.isEmpty) return;
+    final decoded = jsonDecode(raw) as Map<String, dynamic>;
+    final profList = (decoded['profiles'] as List<dynamic>?) ?? const [];
+    for (final item in profList) {
+      final m = item as Map<String, dynamic>;
+      final p = DriverProfile(
+        userId: m['userId'] as String,
+        fullName: m['fullName'] as String,
+        email: m['email'] as String,
+        phone: (m['phone'] as String?) ?? '',
+      );
+      _profiles[p.userId] = p;
+    }
+    final vehList = (decoded['vehicles'] as List<dynamic>?) ?? const [];
+    for (final item in vehList) {
+      final m = item as Map<String, dynamic>;
+      final v = Vehicle(
+        id: m['id'] as String,
+        ownerUserId: m['ownerUserId'] as String,
+        make: m['make'] as String,
+        model: m['model'] as String,
+        year: m['year'] as int,
+        plateNumber: m['plateNumber'] as String,
+        color: (m['color'] as String?) ?? '',
+      );
+      _vehicles[v.id] = v;
+      _nextVehicleId++;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _persist() async {
+    await _storage.write(
+      _storageKey,
+      jsonEncode({
+        'profiles': _profiles.values
+            .map(
+              (p) => {
+                'userId': p.userId,
+                'fullName': p.fullName,
+                'email': p.email,
+                'phone': p.phone,
+              },
+            )
+            .toList(),
+        'vehicles': _vehicles.values
+            .map(
+              (v) => {
+                'id': v.id,
+                'ownerUserId': v.ownerUserId,
+                'make': v.make,
+                'model': v.model,
+                'year': v.year,
+                'plateNumber': v.plateNumber,
+                'color': v.color,
+              },
+            )
+            .toList(),
+      }),
+    );
+  }
 
   DriverProfile getProfile({
     required String actingUserId,
@@ -108,6 +185,7 @@ class DriverRepository extends ChangeNotifier {
       fullName: fullName.trim(),
       phone: phone?.trim() ?? existing.phone,
     );
+    _persist();
     notifyListeners();
   }
 
@@ -136,6 +214,7 @@ class DriverRepository extends ChangeNotifier {
       color: color.trim(),
     );
     _vehicles[id] = vehicle;
+    _persist();
     notifyListeners();
     return vehicle;
   }
@@ -151,6 +230,7 @@ class DriverRepository extends ChangeNotifier {
     _vehicles[updated.id] = updated.copyWith(
       plateNumber: updated.plateNumber.trim().toUpperCase(),
     );
+    _persist();
     notifyListeners();
   }
 
@@ -163,6 +243,7 @@ class DriverRepository extends ChangeNotifier {
       throw const OwnershipException('Cannot remove another user vehicle.');
     }
     _vehicles.remove(vehicleId);
+    _persist();
     notifyListeners();
   }
 

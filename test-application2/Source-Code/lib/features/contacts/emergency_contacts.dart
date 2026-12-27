@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/storage/key_value_storage.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
@@ -24,10 +27,57 @@ class EmergencyContact {
   final String relationship;
 }
 
-/// Private user-managed emergency contacts. Never calls or messages automatically.
+/// Private user-managed emergency contacts persisted via [KeyValueStorage].
+/// Never calls or messages automatically.
 class EmergencyContactsRepository extends ChangeNotifier {
+  EmergencyContactsRepository({KeyValueStorage? storage})
+      : _storage = storage ?? MemoryKeyValueStorage();
+
+  static const String _storageKey = 'bb_emergency_contacts_v1';
+  final KeyValueStorage _storage;
   final Map<String, EmergencyContact> _contacts = {};
   int _nextId = 1;
+  bool _loaded = false;
+
+  Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    final raw = await _storage.read(_storageKey);
+    if (raw == null || raw.isEmpty) return;
+    final list = jsonDecode(raw) as List<dynamic>;
+    for (final item in list) {
+      final m = item as Map<String, dynamic>;
+      final c = EmergencyContact(
+        id: m['id'] as String,
+        ownerUserId: m['ownerUserId'] as String,
+        name: m['name'] as String,
+        phoneNumber: m['phoneNumber'] as String,
+        relationship: (m['relationship'] as String?) ?? '',
+      );
+      _contacts[c.id] = c;
+      _nextId++;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _persist() async {
+    await _storage.write(
+      _storageKey,
+      jsonEncode(
+        _contacts.values
+            .map(
+              (c) => {
+                'id': c.id,
+                'ownerUserId': c.ownerUserId,
+                'name': c.name,
+                'phoneNumber': c.phoneNumber,
+                'relationship': c.relationship,
+              },
+            )
+            .toList(),
+      ),
+    );
+  }
 
   List<EmergencyContact> listForUser(String actingUserId) {
     return _contacts.values
@@ -58,6 +108,7 @@ class EmergencyContactsRepository extends ChangeNotifier {
       relationship: relationship.trim(),
     );
     _contacts[id] = contact;
+    _persist();
     notifyListeners();
     return contact;
   }
@@ -71,6 +122,7 @@ class EmergencyContactsRepository extends ChangeNotifier {
       throw const OwnershipException('Cannot remove another user contact.');
     }
     _contacts.remove(contactId);
+    _persist();
     notifyListeners();
   }
 }

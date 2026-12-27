@@ -1,4 +1,5 @@
 import 'package:breakdown_buddy/core/navigation/app_routes.dart';
+import 'package:breakdown_buddy/core/storage/key_value_storage.dart';
 import 'package:breakdown_buddy/features/auth/auth_controller.dart';
 import 'package:breakdown_buddy/features/onboarding/onboarding_store.dart';
 import 'package:breakdown_buddy/main.dart';
@@ -21,6 +22,7 @@ void main() {
       BreakdownBuddyApp(
         onboardingStore: onboarding,
         authController: auth,
+        storage: MemoryKeyValueStorage(),
       ),
     );
     await tester.pumpAndSettle();

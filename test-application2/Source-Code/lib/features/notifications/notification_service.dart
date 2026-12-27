@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/storage/key_value_storage.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/state_views.dart';
@@ -45,16 +48,75 @@ class AssistanceNotification {
       );
 }
 
-/// In-app notification center with deduplication and privacy-safe previews.
+/// In-app notification center with deduplication, persistence via
+/// [KeyValueStorage], and privacy-safe previews.
 /// Remote push delivery requires configuring PUSH_PROVIDER / PUSH_PROJECT_ID.
 class NotificationService extends ChangeNotifier {
-  NotificationService({DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now;
+  NotificationService({
+    DateTime Function()? clock,
+    KeyValueStorage? storage,
+  })  : _clock = clock ?? DateTime.now,
+        _storage = storage ?? MemoryKeyValueStorage();
 
+  static const String _storageKey = 'bb_notifications_v1';
   final DateTime Function() _clock;
+  final KeyValueStorage _storage;
   final List<AssistanceNotification> _items = [];
   final Set<String> _dedupeKeys = {};
   int _nextId = 1;
+  bool _loaded = false;
+
+  Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    final raw = await _storage.read(_storageKey);
+    if (raw == null || raw.isEmpty) return;
+    final decoded = jsonDecode(raw) as Map<String, dynamic>;
+    final keys = (decoded['dedupeKeys'] as List<dynamic>?) ?? const [];
+    _dedupeKeys.addAll(keys.cast<String>());
+    final items = (decoded['items'] as List<dynamic>?) ?? const [];
+    for (final item in items) {
+      final m = item as Map<String, dynamic>;
+      _items.add(
+        AssistanceNotification(
+          id: m['id'] as String,
+          recipientUserId: m['recipientUserId'] as String,
+          requestId: m['requestId'] as String,
+          eventType:
+              NotificationEventType.values.byName(m['eventType'] as String),
+          title: m['title'] as String,
+          body: m['body'] as String,
+          createdAt: DateTime.parse(m['createdAt'] as String),
+          isRead: (m['isRead'] as bool?) ?? false,
+        ),
+      );
+      _nextId++;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _persist() async {
+    await _storage.write(
+      _storageKey,
+      jsonEncode({
+        'dedupeKeys': _dedupeKeys.toList(),
+        'items': _items
+            .map(
+              (n) => {
+                'id': n.id,
+                'recipientUserId': n.recipientUserId,
+                'requestId': n.requestId,
+                'eventType': n.eventType.name,
+                'title': n.title,
+                'body': n.body,
+                'createdAt': n.createdAt.toIso8601String(),
+                'isRead': n.isRead,
+              },
+            )
+            .toList(),
+      }),
+    );
+  }
 
   bool get isPushProviderConfigured => false;
 
@@ -99,6 +161,7 @@ class NotificationService extends ChangeNotifier {
       createdAt: _clock(),
     );
     _items.insert(0, n);
+    _persist();
     notifyListeners();
     return n;
   }
@@ -118,6 +181,7 @@ class NotificationService extends ChangeNotifier {
     );
     if (index == -1) return;
     _items[index] = _items[index].markRead();
+    _persist();
     notifyListeners();
   }
 }

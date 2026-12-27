@@ -4,6 +4,7 @@ import 'core/navigation/app_router.dart';
 import 'core/navigation/app_routes.dart';
 import 'core/storage/key_value_storage.dart';
 import 'core/theme/app_theme.dart';
+import 'features/admin/admin_dashboard_screen.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/auth/auth_screens.dart';
 import 'features/booking/booking_models.dart';
@@ -39,17 +40,20 @@ class BreakdownBuddyApp extends StatefulWidget {
     super.key,
     this.onboardingStore,
     this.authController,
+    this.storage,
   });
 
   final OnboardingStore? onboardingStore;
   final AuthController? authController;
+  final KeyValueStorage? storage;
 
   @override
   State<BreakdownBuddyApp> createState() => _BreakdownBuddyAppState();
 }
 
 class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
-  late final KeyValueStorage _storage = KeyValueStorage.platform();
+  late final KeyValueStorage _storage =
+      widget.storage ?? KeyValueStorage.platform();
 
   late final OnboardingStore _onboardingStore =
       widget.onboardingStore ?? PersistentOnboardingStore(_storage);
@@ -57,14 +61,16 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
   late final AuthController _authController = widget.authController ??
       AuthController(repository: LocalAuthRepository(storage: _storage));
 
-  final DriverRepository _driverRepository = DriverRepository();
+  late final DriverRepository _driverRepository =
+      DriverRepository(storage: _storage);
   late final ProviderRepository _providerRepository =
       ProviderRepository(storage: _storage);
   late final BookingRepository _bookingRepository =
       BookingRepository(storage: _storage);
-  final EmergencyContactsRepository _contactsRepository =
-      EmergencyContactsRepository();
-  final NotificationService _notificationService = NotificationService();
+  late final EmergencyContactsRepository _contactsRepository =
+      EmergencyContactsRepository(storage: _storage);
+  late final NotificationService _notificationService =
+      NotificationService(storage: _storage);
   final TrackingService _trackingService = TrackingService();
   final LocationService _locationService = LocationService.platform();
 
@@ -83,8 +89,11 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
             role: _authController.session?.role,
             onBeforeResolve: () async {
               await _authController.restore();
+              await _driverRepository.load();
               await _providerRepository.load();
               await _bookingRepository.load();
+              await _contactsRepository.load();
+              await _notificationService.load();
             },
             isAuthenticatedProvider: () => _authController.isAuthenticated,
             roleProvider: () => _authController.session?.role,
@@ -167,6 +176,10 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
             notificationService: _notificationService,
           ),
       AppRoutes.providerProfile: (_) => ProviderProfileScreen(
+            authController: _authController,
+            providerRepository: _providerRepository,
+          ),
+      AppRoutes.adminDashboard: (_) => AdminDashboardScreen(
             authController: _authController,
             providerRepository: _providerRepository,
           ),
