@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
+import '../../core/storage/key_value_storage.dart';
 import '../location/location_models.dart';
 import '../services/service_models.dart';
 
@@ -65,12 +68,73 @@ class DiscoveredProvider {
   final double? distanceKm;
 }
 
-/// Manages provider records and eligible nearby discovery rules.
+/// Manages provider records and eligible nearby discovery rules,
+/// persisted via [KeyValueStorage].
 ///
 /// Contains zero fabricated/hard-coded providers by default.
 class ProviderRepository extends ChangeNotifier {
+  ProviderRepository({KeyValueStorage? storage})
+      : _storage = storage ?? MemoryKeyValueStorage();
+
+  static const String _storageKey = 'bb_providers_v1';
+  final KeyValueStorage _storage;
   final Map<String, ProviderProfile> _providers = {};
   int _nextId = 1;
+  bool _loaded = false;
+
+  Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    final raw = await _storage.read(_storageKey);
+    if (raw == null || raw.isEmpty) return;
+    final list = jsonDecode(raw) as List<dynamic>;
+    for (final item in list) {
+      final m = item as Map<String, dynamic>;
+      final lat = m['lat'] as double?;
+      final lng = m['lng'] as double?;
+      final profile = ProviderProfile(
+        id: m['id'] as String,
+        ownerUserId: m['ownerUserId'] as String,
+        businessName: m['businessName'] as String,
+        contactPhone: m['contactPhone'] as String,
+        supportedServices: (m['services'] as List<dynamic>)
+            .map((e) => ServiceCategoryId.values.byName(e as String))
+            .toSet(),
+        serviceAreaLabel: m['serviceAreaLabel'] as String,
+        coverageRadiusKm: (m['coverageRadiusKm'] as num).toDouble(),
+        baseLocation: lat != null && lng != null
+            ? GeoPoint(latitude: lat, longitude: lng)
+            : null,
+        isAvailable: m['isAvailable'] as bool? ?? false,
+        verificationStatus: ProviderVerificationStatus.values
+            .byName(m['verificationStatus'] as String),
+      );
+      _providers[profile.id] = profile;
+      _nextId++;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _persist() async {
+    final encoded = _providers.values
+        .map(
+          (p) => {
+            'id': p.id,
+            'ownerUserId': p.ownerUserId,
+            'businessName': p.businessName,
+            'contactPhone': p.contactPhone,
+            'services': p.supportedServices.map((s) => s.name).toList(),
+            'serviceAreaLabel': p.serviceAreaLabel,
+            'coverageRadiusKm': p.coverageRadiusKm,
+            'lat': p.baseLocation?.latitude,
+            'lng': p.baseLocation?.longitude,
+            'isAvailable': p.isAvailable,
+            'verificationStatus': p.verificationStatus.name,
+          },
+        )
+        .toList();
+    await _storage.write(_storageKey, jsonEncode(encoded));
+  }
 
   List<ProviderProfile> get allProviders =>
       List.unmodifiable(_providers.values);
@@ -98,6 +162,7 @@ class ProviderRepository extends ChangeNotifier {
       verificationStatus: ProviderVerificationStatus.pending,
     );
     _providers[id] = profile;
+    _persist();
     notifyListeners();
     return profile;
   }
@@ -114,6 +179,7 @@ class ProviderRepository extends ChangeNotifier {
     final existing = _providers[providerId];
     if (existing == null) return;
     _providers[providerId] = existing.copyWith(verificationStatus: status);
+    _persist();
     notifyListeners();
   }
 
@@ -143,6 +209,7 @@ class ProviderRepository extends ChangeNotifier {
       coverageRadiusKm: coverageRadiusKm,
       baseLocation: baseLocation,
     );
+    _persist();
     notifyListeners();
   }
 

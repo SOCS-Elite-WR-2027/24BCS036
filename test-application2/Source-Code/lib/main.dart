@@ -56,7 +56,8 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
       AuthController(repository: LocalAuthRepository(storage: _storage));
 
   final DriverRepository _driverRepository = DriverRepository();
-  final ProviderRepository _providerRepository = ProviderRepository();
+  late final ProviderRepository _providerRepository =
+      ProviderRepository(storage: _storage);
   final BookingRepository _bookingRepository = BookingRepository();
   final EmergencyContactsRepository _contactsRepository =
       EmergencyContactsRepository();
@@ -76,7 +77,10 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
             onboardingStore: _onboardingStore,
             isAuthenticated: _authController.isAuthenticated,
             role: _authController.session?.role,
-            onBeforeResolve: _authController.restore,
+            onBeforeResolve: () async {
+              await _authController.restore();
+              await _providerRepository.load();
+            },
             isAuthenticatedProvider: () => _authController.isAuthenticated,
             roleProvider: () => _authController.session?.role,
           ),

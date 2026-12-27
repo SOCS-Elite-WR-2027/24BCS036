@@ -1,3 +1,4 @@
+import 'package:breakdown_buddy/core/storage/key_value_storage.dart';
 import 'package:breakdown_buddy/features/location/location_models.dart';
 import 'package:breakdown_buddy/features/providers/provider_models.dart';
 import 'package:breakdown_buddy/features/services/service_models.dart';
@@ -91,5 +92,38 @@ void main() {
       ),
       throwsA(isA<StateError>()),
     );
+  });
+
+  test('verified providers persist and restore across storage restart', () async {
+    final storage = MemoryKeyValueStorage();
+    final first = ProviderRepository(storage: storage);
+    final p = first.registerProvider(
+      actingUserId: 'p1',
+      businessName: 'Persisted Garage',
+      contactPhone: '9876543210',
+      supportedServices: {ServiceCategoryId.mechanic},
+      serviceAreaLabel: 'Center',
+      coverageRadiusKm: 20,
+      baseLocation: const GeoPoint(latitude: 12.97, longitude: 77.59),
+    );
+    first.setVerificationStatus(
+      isAdmin: true,
+      providerId: p.id,
+      status: ProviderVerificationStatus.verified,
+    );
+    first.updateOwnProfile(
+      actingUserId: 'p1',
+      providerId: p.id,
+      isAvailable: true,
+    );
+
+    final restored = ProviderRepository(storage: storage);
+    await restored.load();
+    final matches = restored.discover(
+      serviceCategory: ServiceCategoryId.mechanic,
+      driverLocation: const GeoPoint(latitude: 12.971, longitude: 77.591),
+    );
+    expect(matches.length, 1);
+    expect(matches.first.provider.businessName, 'Persisted Garage');
   });
 }
