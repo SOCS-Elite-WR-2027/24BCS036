@@ -33,6 +33,7 @@ class AssistanceRequest {
   const AssistanceRequest({
     required this.id,
     required this.driverUserId,
+    this.driverName = '',
     required this.serviceCategory,
     required this.vehicleLabel,
     required this.problemDescription,
@@ -42,10 +43,12 @@ class AssistanceRequest {
     required this.history,
     this.assignedProviderId,
     this.assignedProviderUserId,
+    this.rejectedByProviderIds = const {},
   });
 
   final String id;
   final String driverUserId;
+  final String driverName;
   final ServiceCategoryId serviceCategory;
   final String vehicleLabel;
   final String problemDescription;
@@ -55,6 +58,7 @@ class AssistanceRequest {
   final List<StatusHistoryEntry> history;
   final String? assignedProviderId;
   final String? assignedProviderUserId;
+  final Set<String> rejectedByProviderIds;
 
   bool get isActive =>
       status == RequestStatus.pending ||
@@ -67,10 +71,12 @@ class AssistanceRequest {
     List<StatusHistoryEntry>? history,
     String? assignedProviderId,
     String? assignedProviderUserId,
+    Set<String>? rejectedByProviderIds,
   }) {
     return AssistanceRequest(
       id: id,
       driverUserId: driverUserId,
+      driverName: driverName,
       serviceCategory: serviceCategory,
       vehicleLabel: vehicleLabel,
       problemDescription: problemDescription,
@@ -81,6 +87,8 @@ class AssistanceRequest {
       assignedProviderId: assignedProviderId ?? this.assignedProviderId,
       assignedProviderUserId:
           assignedProviderUserId ?? this.assignedProviderUserId,
+      rejectedByProviderIds:
+          rejectedByProviderIds ?? this.rejectedByProviderIds,
     );
   }
 }
@@ -131,6 +139,7 @@ class BookingRepository extends ChangeNotifier {
       final req = AssistanceRequest(
         id: m['id'] as String,
         driverUserId: m['driverUserId'] as String,
+        driverName: (m['driverName'] as String?) ?? '',
         serviceCategory:
             ServiceCategoryId.values.byName(m['serviceCategory'] as String),
         vehicleLabel: m['vehicleLabel'] as String,
@@ -147,6 +156,10 @@ class BookingRepository extends ChangeNotifier {
         history: history,
         assignedProviderId: m['assignedProviderId'] as String?,
         assignedProviderUserId: m['assignedProviderUserId'] as String?,
+        rejectedByProviderIds:
+            ((m['rejectedByProviderIds'] as List<dynamic>?) ?? const [])
+                .cast<String>()
+                .toSet(),
       );
       _requests[req.id] = req;
       _nextId++;
@@ -160,6 +173,7 @@ class BookingRepository extends ChangeNotifier {
           (r) => {
             'id': r.id,
             'driverUserId': r.driverUserId,
+            'driverName': r.driverName,
             'serviceCategory': r.serviceCategory.name,
             'vehicleLabel': r.vehicleLabel,
             'problemDescription': r.problemDescription,
@@ -171,6 +185,7 @@ class BookingRepository extends ChangeNotifier {
             'createdAt': r.createdAt.toIso8601String(),
             'assignedProviderId': r.assignedProviderId,
             'assignedProviderUserId': r.assignedProviderUserId,
+            'rejectedByProviderIds': r.rejectedByProviderIds.toList(),
             'history': r.history
                 .map(
                   (h) => {
@@ -201,6 +216,7 @@ class BookingRepository extends ChangeNotifier {
 
   AssistanceRequest createRequest({
     required String authenticatedDriverId,
+    String driverName = '',
     required ServiceCategoryId serviceCategory,
     required String vehicleLabel,
     required String problemDescription,
@@ -231,6 +247,7 @@ class BookingRepository extends ChangeNotifier {
     final req = AssistanceRequest(
       id: id,
       driverUserId: authenticatedDriverId,
+      driverName: driverName.trim(),
       serviceCategory: serviceCategory,
       vehicleLabel: vehicleLabel.trim(),
       problemDescription: description,
@@ -258,12 +275,49 @@ class BookingRepository extends ChangeNotifier {
         .toList(growable: false);
   }
 
-  /// Eligible pending requests for authorized providers (redacts precise coords
-  /// in UI until accepted).
-  List<AssistanceRequest> listPendingForProviders() {
+  List<AssistanceRequest> get allRequests =>
+      List.unmodifiable(_requests.values);
+
+  /// Eligible pending requests for authorized providers (excludes requests
+  /// already rejected by [providerId]).
+  List<AssistanceRequest> listPendingForProviders({String? providerId}) {
     return _requests.values
-        .where((r) => r.status == RequestStatus.pending)
+        .where(
+          (r) =>
+              r.status == RequestStatus.pending &&
+              (providerId == null ||
+                  !r.rejectedByProviderIds.contains(providerId)),
+        )
         .toList(growable: false);
+  }
+
+  /// Records a provider rejection without cancelling the request for others.
+  AssistanceRequest rejectRequest({
+    required String requestId,
+    required String providerId,
+    required String providerUserId,
+  }) {
+    final req = _requests[requestId];
+    if (req == null) throw const BookingException('Request not found.');
+    if (req.status != RequestStatus.pending) {
+      throw const BookingException('Only pending requests can be rejected.');
+    }
+    final updated = req.copyWith(
+      rejectedByProviderIds: {...req.rejectedByProviderIds, providerId},
+      history: [
+        ...req.history,
+        StatusHistoryEntry(
+          status: RequestStatus.pending,
+          timestamp: _clock(),
+          actorUserId: providerUserId,
+          note: 'Declined by provider $providerId.',
+        ),
+      ],
+    );
+    _requests[requestId] = updated;
+    _persist();
+    notifyListeners();
+    return updated;
   }
 
   List<AssistanceRequest> listAssignedToProvider(String providerUserId) {

@@ -99,6 +99,7 @@ class _BookingScreenState extends State<BookingScreen> {
       final uid = widget.authController.session!.userId;
       final req = widget.bookingRepository.createRequest(
         authenticatedDriverId: uid,
+        driverName: widget.authController.session!.fullName,
         serviceCategory: _category,
         vehicleLabel: _vehicleCtrl.text,
         problemDescription: _descCtrl.text,

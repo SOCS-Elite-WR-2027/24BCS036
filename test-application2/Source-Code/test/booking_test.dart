@@ -120,4 +120,24 @@ void main() {
     expect(loaded.assignedProviderId, 'prv_1');
     expect(loaded.history.length, 2);
   });
+
+  test('provider rejection hides request from rejecting provider only', () {
+    final repo = BookingRepository();
+    final req = repo.createRequest(
+      authenticatedDriverId: 'd1',
+      driverName: 'Alex Driver',
+      serviceCategory: ServiceCategoryId.mechanic,
+      vehicleLabel: '2021 Swift',
+      problemDescription: 'Alternator noise.',
+      location: const SelectedLocation(label: 'Highway 4'),
+    );
+
+    repo.rejectRequest(
+      requestId: req.id,
+      providerId: 'prv_1',
+      providerUserId: 'p1',
+    );
+    expect(repo.listPendingForProviders(providerId: 'prv_1'), isEmpty);
+    expect(repo.listPendingForProviders(providerId: 'prv_2').length, 1);
+  });
 }

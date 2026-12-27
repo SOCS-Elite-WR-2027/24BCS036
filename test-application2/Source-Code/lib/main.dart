@@ -174,6 +174,8 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
             providerRepository: _providerRepository,
             bookingRepository: _bookingRepository,
             notificationService: _notificationService,
+            trackingService: _trackingService,
+            locationService: _locationService,
           ),
       AppRoutes.providerProfile: (_) => ProviderProfileScreen(
             authController: _authController,
@@ -182,6 +184,7 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
       AppRoutes.adminDashboard: (_) => AdminDashboardScreen(
             authController: _authController,
             providerRepository: _providerRepository,
+            bookingRepository: _bookingRepository,
           ),
     },
   );
