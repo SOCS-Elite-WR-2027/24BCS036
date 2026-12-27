@@ -20,6 +20,7 @@ import 'features/notifications/notification_service.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/onboarding/onboarding_store.dart';
 import 'features/onboarding/splash_screen.dart';
+import 'features/payments/payment_models.dart';
 import 'features/payments/payments_screen.dart';
 import 'features/providers/nearby_providers_screen.dart';
 import 'features/providers/provider_dashboard_screen.dart';
@@ -71,6 +72,8 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
       EmergencyContactsRepository(storage: _storage);
   late final NotificationService _notificationService =
       NotificationService(storage: _storage);
+  late final PaymentRepository _paymentRepository =
+      PaymentRepository(storage: _storage);
   final TrackingService _trackingService = TrackingService();
   final LocationService _locationService = LocationService.platform();
 
@@ -94,6 +97,7 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
               await _bookingRepository.load();
               await _contactsRepository.load();
               await _notificationService.load();
+              await _paymentRepository.load();
             },
             isAuthenticatedProvider: () => _authController.isAuthenticated,
             roleProvider: () => _authController.session?.role,
@@ -168,7 +172,10 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
             authController: _authController,
             notificationService: _notificationService,
           ),
-      AppRoutes.driverPayments: (_) => const PaymentsScreen(),
+      AppRoutes.driverPayments: (_) => PaymentsScreen(
+            authController: _authController,
+            paymentRepository: _paymentRepository,
+          ),
       AppRoutes.providerDashboard: (_) => ProviderDashboardScreen(
             authController: _authController,
             providerRepository: _providerRepository,
