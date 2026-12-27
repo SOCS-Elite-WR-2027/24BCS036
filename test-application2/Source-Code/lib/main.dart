@@ -27,6 +27,8 @@ import 'features/providers/provider_profile_screen.dart';
 import 'features/safety/sos_toolkit_screen.dart';
 import 'features/services/service_details_screen.dart';
 import 'features/services/service_models.dart';
+import 'features/tracking/tracking_screen.dart';
+import 'features/tracking/tracking_service.dart';
 
 void main() {
   runApp(const BreakdownBuddyApp());
@@ -63,6 +65,7 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
   final EmergencyContactsRepository _contactsRepository =
       EmergencyContactsRepository();
   final NotificationService _notificationService = NotificationService();
+  final TrackingService _trackingService = TrackingService();
   final LocationService _locationService = LocationService.platform();
 
   ServiceCategoryId _selectedCategory = ServiceCategoryId.mechanic;
@@ -137,6 +140,11 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
       AppRoutes.driverRequests: (_) => DriverRequestsScreen(
             authController: _authController,
             bookingRepository: _bookingRepository,
+          ),
+      AppRoutes.driverTracking: (_) => TrackingScreen(
+            authController: _authController,
+            bookingRepository: _bookingRepository,
+            trackingService: _trackingService,
           ),
       AppRoutes.driverEmergencyContacts: (_) => EmergencyContactsScreen(
             authController: _authController,
