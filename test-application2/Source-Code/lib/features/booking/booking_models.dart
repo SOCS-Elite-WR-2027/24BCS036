@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
+import '../../core/storage/key_value_storage.dart';
 import '../location/location_models.dart';
 import '../services/service_models.dart';
 
@@ -92,12 +95,97 @@ class BookingException implements Exception {
 /// Manages assistance requests, ownership, duplicate prevention, and atomic
 /// provider assignment transitions.
 class BookingRepository extends ChangeNotifier {
-  BookingRepository({DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now;
+  BookingRepository({
+    DateTime Function()? clock,
+    KeyValueStorage? storage,
+  })  : _clock = clock ?? DateTime.now,
+        _storage = storage ?? MemoryKeyValueStorage();
 
+  static const String _storageKey = 'bb_requests_v1';
   final DateTime Function() _clock;
+  final KeyValueStorage _storage;
   final Map<String, AssistanceRequest> _requests = {};
   int _nextId = 1;
+  bool _loaded = false;
+
+  Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    final raw = await _storage.read(_storageKey);
+    if (raw == null || raw.isEmpty) return;
+    final list = jsonDecode(raw) as List<dynamic>;
+    for (final item in list) {
+      final m = item as Map<String, dynamic>;
+      final lat = m['lat'] as double?;
+      final lng = m['lng'] as double?;
+      final history = (m['history'] as List<dynamic>)
+          .map(
+            (h) => StatusHistoryEntry(
+              status: RequestStatus.values.byName(h['status'] as String),
+              timestamp: DateTime.parse(h['timestamp'] as String),
+              actorUserId: h['actorUserId'] as String,
+              note: h['note'] as String?,
+            ),
+          )
+          .toList();
+      final req = AssistanceRequest(
+        id: m['id'] as String,
+        driverUserId: m['driverUserId'] as String,
+        serviceCategory:
+            ServiceCategoryId.values.byName(m['serviceCategory'] as String),
+        vehicleLabel: m['vehicleLabel'] as String,
+        problemDescription: m['problemDescription'] as String,
+        location: SelectedLocation(
+          label: m['locationLabel'] as String,
+          coordinates: lat != null && lng != null
+              ? GeoPoint(latitude: lat, longitude: lng)
+              : null,
+          isManual: m['isManual'] as bool? ?? true,
+        ),
+        status: RequestStatus.values.byName(m['status'] as String),
+        createdAt: DateTime.parse(m['createdAt'] as String),
+        history: history,
+        assignedProviderId: m['assignedProviderId'] as String?,
+        assignedProviderUserId: m['assignedProviderUserId'] as String?,
+      );
+      _requests[req.id] = req;
+      _nextId++;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _persist() async {
+    final encoded = _requests.values
+        .map(
+          (r) => {
+            'id': r.id,
+            'driverUserId': r.driverUserId,
+            'serviceCategory': r.serviceCategory.name,
+            'vehicleLabel': r.vehicleLabel,
+            'problemDescription': r.problemDescription,
+            'locationLabel': r.location.label,
+            'lat': r.location.coordinates?.latitude,
+            'lng': r.location.coordinates?.longitude,
+            'isManual': r.location.isManual,
+            'status': r.status.name,
+            'createdAt': r.createdAt.toIso8601String(),
+            'assignedProviderId': r.assignedProviderId,
+            'assignedProviderUserId': r.assignedProviderUserId,
+            'history': r.history
+                .map(
+                  (h) => {
+                    'status': h.status.name,
+                    'timestamp': h.timestamp.toIso8601String(),
+                    'actorUserId': h.actorUserId,
+                    'note': h.note,
+                  },
+                )
+                .toList(),
+          },
+        )
+        .toList();
+    await _storage.write(_storageKey, jsonEncode(encoded));
+  }
 
   static const Map<RequestStatus, Set<RequestStatus>> _allowedTransitions = {
     RequestStatus.pending: {RequestStatus.accepted, RequestStatus.cancelled},
@@ -159,6 +247,7 @@ class BookingRepository extends ChangeNotifier {
       ],
     );
     _requests[id] = req;
+    _persist();
     notifyListeners();
     return req;
   }
@@ -233,6 +322,7 @@ class BookingRepository extends ChangeNotifier {
       ],
     );
     _requests[requestId] = updated;
+    _persist();
     notifyListeners();
     return updated;
   }
@@ -272,6 +362,7 @@ class BookingRepository extends ChangeNotifier {
       ],
     );
     _requests[requestId] = updated;
+    _persist();
     notifyListeners();
     return updated;
   }

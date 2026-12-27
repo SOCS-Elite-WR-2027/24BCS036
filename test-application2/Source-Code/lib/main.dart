@@ -58,7 +58,8 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
   final DriverRepository _driverRepository = DriverRepository();
   late final ProviderRepository _providerRepository =
       ProviderRepository(storage: _storage);
-  final BookingRepository _bookingRepository = BookingRepository();
+  late final BookingRepository _bookingRepository =
+      BookingRepository(storage: _storage);
   final EmergencyContactsRepository _contactsRepository =
       EmergencyContactsRepository();
   final NotificationService _notificationService = NotificationService();
@@ -80,6 +81,7 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
             onBeforeResolve: () async {
               await _authController.restore();
               await _providerRepository.load();
+              await _bookingRepository.load();
             },
             isAuthenticatedProvider: () => _authController.isAuthenticated,
             roleProvider: () => _authController.session?.role,

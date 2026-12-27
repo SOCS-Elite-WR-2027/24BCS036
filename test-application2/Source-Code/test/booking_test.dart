@@ -1,3 +1,4 @@
+import 'package:breakdown_buddy/core/storage/key_value_storage.dart';
 import 'package:breakdown_buddy/features/booking/booking_models.dart';
 import 'package:breakdown_buddy/features/location/location_models.dart';
 import 'package:breakdown_buddy/features/services/service_models.dart';
@@ -93,5 +94,30 @@ void main() {
     );
     expect(done.status, RequestStatus.completed);
     expect(done.history.length, 5);
+  });
+
+  test('requests and status history persist across storage restart', () async {
+    final storage = MemoryKeyValueStorage();
+    final first = BookingRepository(storage: storage);
+    final req = first.createRequest(
+      authenticatedDriverId: 'd1',
+      serviceCategory: ServiceCategoryId.towing,
+      vehicleLabel: '2022 Corolla',
+      problemDescription: 'Transmission stuck.',
+      location: const SelectedLocation(label: 'Ring Road'),
+    );
+    first.acceptRequest(
+      requestId: req.id,
+      providerId: 'prv_1',
+      providerUserId: 'p1',
+      isProviderVerified: true,
+    );
+
+    final restored = BookingRepository(storage: storage);
+    await restored.load();
+    final loaded = restored.getByIdForActor(requestId: req.id, actorUserId: 'd1');
+    expect(loaded.status, RequestStatus.accepted);
+    expect(loaded.assignedProviderId, 'prv_1');
+    expect(loaded.history.length, 2);
   });
 }
