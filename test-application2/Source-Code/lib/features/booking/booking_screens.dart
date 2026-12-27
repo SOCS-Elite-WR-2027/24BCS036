@@ -113,6 +113,14 @@ class _BookingScreenState extends State<BookingScreen> {
         requestId: req.id,
         eventType: NotificationEventType.requestReceived,
       );
+      for (final r in recipients) {
+        widget.notificationService?.emit(
+          recipientUserId: r.provider.ownerUserId,
+          requestId: req.id,
+          eventType: NotificationEventType.requestReceived,
+          customDedupeSuffix: 'provider_${r.provider.id}',
+        );
+      }
       setState(() => _error = null);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
