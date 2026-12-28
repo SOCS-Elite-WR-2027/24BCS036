@@ -36,6 +36,8 @@ class Vehicle {
     required this.year,
     required this.plateNumber,
     this.color = '',
+    this.fuelType = 'Petrol',
+    this.isDefault = false,
   });
 
   final String id;
@@ -45,6 +47,8 @@ class Vehicle {
   final int year;
   final String plateNumber;
   final String color;
+  final String fuelType;
+  final bool isDefault;
 
   Vehicle copyWith({
     String? make,
@@ -52,6 +56,8 @@ class Vehicle {
     int? year,
     String? plateNumber,
     String? color,
+    String? fuelType,
+    bool? isDefault,
   }) {
     return Vehicle(
       id: id,
@@ -61,6 +67,8 @@ class Vehicle {
       year: year ?? this.year,
       plateNumber: plateNumber ?? this.plateNumber,
       color: color ?? this.color,
+      fuelType: fuelType ?? this.fuelType,
+      isDefault: isDefault ?? this.isDefault,
     );
   }
 
@@ -115,6 +123,8 @@ class DriverRepository extends ChangeNotifier {
         year: m['year'] as int,
         plateNumber: m['plateNumber'] as String,
         color: (m['color'] as String?) ?? '',
+        fuelType: (m['fuelType'] as String?) ?? 'Petrol',
+        isDefault: (m['isDefault'] as bool?) ?? false,
       );
       _vehicles[v.id] = v;
       _nextVehicleId++;
@@ -146,6 +156,8 @@ class DriverRepository extends ChangeNotifier {
                 'year': v.year,
                 'plateNumber': v.plateNumber,
                 'color': v.color,
+                'fuelType': v.fuelType,
+                'isDefault': v.isDefault,
               },
             )
             .toList(),
@@ -202,8 +214,10 @@ class DriverRepository extends ChangeNotifier {
     required int year,
     required String plateNumber,
     String color = '',
+    String fuelType = 'Petrol',
   }) {
     final id = 'veh_${_nextVehicleId++}';
+    final isFirst = listVehicles(actingUserId).isEmpty;
     final vehicle = Vehicle(
       id: id,
       ownerUserId: actingUserId,
@@ -212,11 +226,31 @@ class DriverRepository extends ChangeNotifier {
       year: year,
       plateNumber: plateNumber.trim().toUpperCase(),
       color: color.trim(),
+      fuelType: fuelType.trim().isEmpty ? 'Petrol' : fuelType.trim(),
+      isDefault: isFirst,
     );
     _vehicles[id] = vehicle;
     _persist();
     notifyListeners();
     return vehicle;
+  }
+
+  void setDefaultVehicle({
+    required String actingUserId,
+    required String vehicleId,
+  }) {
+    final target = _vehicles[vehicleId];
+    if (target == null || target.ownerUserId != actingUserId) {
+      throw const OwnershipException('Cannot modify another user vehicle.');
+    }
+    for (final entry in _vehicles.entries.toList()) {
+      if (entry.value.ownerUserId == actingUserId) {
+        _vehicles[entry.key] =
+            entry.value.copyWith(isDefault: entry.key == vehicleId);
+      }
+    }
+    _persist();
+    notifyListeners();
   }
 
   void updateVehicle({

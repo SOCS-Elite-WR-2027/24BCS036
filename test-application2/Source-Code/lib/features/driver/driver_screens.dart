@@ -139,6 +139,7 @@ class DriverVehiclesScreen extends StatelessWidget {
     );
     final plateCtrl = TextEditingController(text: existing?.plateNumber ?? '');
     final colorCtrl = TextEditingController(text: existing?.color ?? '');
+    final fuelCtrl = TextEditingController(text: existing?.fuelType ?? 'Petrol');
 
     final saved = await showDialog<bool>(
       context: context,
@@ -179,6 +180,11 @@ class DriverVehiclesScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: AppTokens.spaceSm),
                 AppTextField(
+                  label: 'Fuel type (e.g. Petrol, Diesel, EV)',
+                  controller: fuelCtrl,
+                ),
+                const SizedBox(height: AppTokens.spaceSm),
+                AppTextField(
                   label: 'Color (optional)',
                   controller: colorCtrl,
                 ),
@@ -214,6 +220,7 @@ class DriverVehiclesScreen extends StatelessWidget {
           year: int.parse(yearCtrl.text.trim()),
           plateNumber: plateCtrl.text,
           color: colorCtrl.text,
+          fuelType: fuelCtrl.text,
         );
       } else {
         driverRepository.updateVehicle(
@@ -224,6 +231,7 @@ class DriverVehiclesScreen extends StatelessWidget {
             year: int.parse(yearCtrl.text.trim()),
             plateNumber: plateCtrl.text,
             color: colorCtrl.text.trim(),
+            fuelType: fuelCtrl.text.trim(),
           ),
         );
       }
@@ -234,6 +242,7 @@ class DriverVehiclesScreen extends StatelessWidget {
     yearCtrl.dispose();
     plateCtrl.dispose();
     colorCtrl.dispose();
+    fuelCtrl.dispose();
   }
 
   @override
@@ -277,7 +286,7 @@ class DriverVehiclesScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            v.displayName,
+                            '${v.displayName}${v.isDefault ? ' (Default)' : ''}',
                             style: Theme.of(context)
                                 .textTheme
                                 .titleSmall
@@ -285,12 +294,21 @@ class DriverVehiclesScreen extends StatelessWidget {
                           ),
                           Text(
                             v.color.isEmpty
-                                ? v.plateNumber
-                                : '${v.plateNumber} · ${v.color}',
+                                ? '${v.plateNumber} · ${v.fuelType}'
+                                : '${v.plateNumber} · ${v.fuelType} · ${v.color}',
                           ),
                         ],
                       ),
                     ),
+                    if (!v.isDefault)
+                      IconButton(
+                        tooltip: 'Set as default vehicle',
+                        icon: const Icon(Icons.star_outline),
+                        onPressed: () => driverRepository.setDefaultVehicle(
+                          actingUserId: uid,
+                          vehicleId: v.id,
+                        ),
+                      ),
                     IconButton(
                       tooltip: 'Edit vehicle',
                       icon: const Icon(Icons.edit_outlined),

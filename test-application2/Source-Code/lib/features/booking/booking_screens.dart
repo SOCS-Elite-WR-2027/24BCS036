@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/navigation/app_routes.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
@@ -347,6 +348,14 @@ class DriverRequestsScreen extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (r.isActive)
+                          AppButton(
+                            label: 'Track Live',
+                            icon: Icons.my_location,
+                            variant: AppButtonVariant.text,
+                            onPressed: () => Navigator.of(context)
+                                .pushNamed(AppRoutes.driverTracking),
+                          ),
                         if (r.isActive)
                           AppButton(
                             label: 'Cancel Request',

@@ -6,22 +6,29 @@ import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/state_views.dart';
+import '../contacts/emergency_contacts.dart';
 import '../location/location_models.dart';
 import '../location/map_links.dart';
 
-/// Unique BreakdownBuddy SOS & Roadside Safety Toolkit:
+/// BreakdownBuddy SOS & Roadside Safety Toolkit:
 /// 1) Interactive pre-breakdown safety checklist
-/// 2) 1-tap shareable SOS message builder with Google Maps link
-/// 3) Emergency helpline reference (user-initiated)
+/// 2) Live GPS coordinate retrieval + Google Maps link
+/// 3) Emergency contact summary & cooldown-protected SOS copy/share
 class SosToolkitScreen extends StatefulWidget {
   const SosToolkitScreen({
     super.key,
     this.selectedLocation,
     this.driverName = 'Driver',
+    this.driverUserId,
+    this.locationService,
+    this.contactsRepository,
   });
 
   final SelectedLocation? selectedLocation;
   final String driverName;
+  final String? driverUserId;
+  final LocationService? locationService;
+  final EmergencyContactsRepository? contactsRepository;
 
   @override
   State<SosToolkitScreen> createState() => _SosToolkitScreenState();
@@ -37,6 +44,10 @@ class _SosToolkitScreenState extends State<SosToolkitScreen> {
 
   late final TextEditingController _vehicleCtrl = TextEditingController();
   late final TextEditingController _noteCtrl = TextEditingController();
+  late SelectedLocation? _location = widget.selectedLocation;
+  bool _fetchingGps = false;
+  String? _gpsStatus;
+  DateTime? _lastSosAt;
 
   @override
   void dispose() {
@@ -45,11 +56,31 @@ class _SosToolkitScreenState extends State<SosToolkitScreen> {
     super.dispose();
   }
 
+  Future<void> _refreshGps() async {
+    final service = widget.locationService;
+    if (service == null) return;
+    setState(() {
+      _fetchingGps = true;
+      _gpsStatus = null;
+    });
+    final res = await service.requestCurrentLocation();
+    if (!mounted) return;
+    setState(() {
+      _fetchingGps = false;
+      if (res.location != null) {
+        _location = res.location;
+        _gpsStatus = 'Actual GPS coordinates attached.';
+      } else {
+        _gpsStatus = res.message ?? 'Could not retrieve GPS location.';
+      }
+    });
+  }
+
   String _buildSosMessage() {
-    final locLabel = widget.selectedLocation?.label ?? 'Location not set';
+    final locLabel = _location?.label ?? 'Location not set';
     final mapUri = MapLinks.googleMapsSearchUri(
       query: locLabel,
-      coordinates: widget.selectedLocation?.coordinates,
+      coordinates: _location?.coordinates,
     );
     final vehicle = _vehicleCtrl.text.trim().isEmpty
         ? 'Vehicle not specified'
@@ -66,11 +97,24 @@ class _SosToolkitScreenState extends State<SosToolkitScreen> {
   }
 
   Future<void> _copySos() async {
+    final now = DateTime.now();
+    if (_lastSosAt != null &&
+        now.difference(_lastSosAt!) < const Duration(seconds: 15)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('SOS was just prepared. Wait 15 seconds before repeating.'),
+        ),
+      );
+      return;
+    }
+    _lastSosAt = now;
     await Clipboard.setData(ClipboardData(text: _buildSosMessage()));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('SOS message & Google Maps link copied to clipboard.'),
+        content: Text(
+          'SOS message & Google Maps link copied. Paste into SMS/WhatsApp to send.',
+        ),
       ),
     );
   }
@@ -79,6 +123,10 @@ class _SosToolkitScreenState extends State<SosToolkitScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final completedCount = _checklist.values.where((v) => v).length;
+    final contacts = (widget.contactsRepository != null &&
+            widget.driverUserId != null)
+        ? widget.contactsRepository!.listForUser(widget.driverUserId!)
+        : const <EmergencyContact>[];
 
     return Scaffold(
       appBar: AppBar(title: const Text('SOS & Safety Toolkit')),
@@ -137,10 +185,30 @@ class _SosToolkitScreenState extends State<SosToolkitScreen> {
                         ),
                       ),
                       const SizedBox(height: AppTokens.spaceXs),
-                      Text(
-                        'Generate a ready-to-paste emergency message with your Google Maps link.',
-                        style: theme.textTheme.bodySmall,
-                      ),
+                      if (contacts.isEmpty)
+                        const StatusBadge(
+                          label: 'No emergency contacts saved yet',
+                          tone: StatusTone.warning,
+                        )
+                      else
+                        Text(
+                          'Configured contacts: ${contacts.map((c) => '${c.name} (${c.phoneNumber})').join(', ')}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      if (widget.locationService != null) ...[
+                        const SizedBox(height: AppTokens.spaceSm),
+                        AppButton(
+                          label: 'Fetch Current GPS for SOS',
+                          icon: Icons.my_location,
+                          variant: AppButtonVariant.secondary,
+                          isLoading: _fetchingGps,
+                          onPressed: _refreshGps,
+                        ),
+                      ],
+                      if (_gpsStatus != null) ...[
+                        const SizedBox(height: AppTokens.spaceXs),
+                        Text(_gpsStatus!, style: theme.textTheme.bodySmall),
+                      ],
                       const SizedBox(height: AppTokens.spaceMd),
                       AppTextField(
                         label: 'Vehicle (e.g. 2022 Toyota Corolla)',
@@ -182,10 +250,8 @@ class _SosToolkitScreenState extends State<SosToolkitScreen> {
                             variant: AppButtonVariant.secondary,
                             onPressed: () {
                               final uri = MapLinks.googleMapsSearchUri(
-                                query: widget.selectedLocation?.label ??
-                                    'roadside assistance',
-                                coordinates:
-                                    widget.selectedLocation?.coordinates,
+                                query: _location?.label ?? 'roadside assistance',
+                                coordinates: _location?.coordinates,
                               );
                               MapLinks.openExternal(uri);
                             },

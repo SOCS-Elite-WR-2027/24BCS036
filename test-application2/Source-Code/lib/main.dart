@@ -167,6 +167,9 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
       AppRoutes.driverSosToolkit: (_) => SosToolkitScreen(
             selectedLocation: _selectedLocation,
             driverName: _authController.session?.fullName ?? 'Driver',
+            driverUserId: _authController.session?.userId,
+            locationService: _locationService,
+            contactsRepository: _contactsRepository,
           ),
       AppRoutes.driverNotifications: (_) => NotificationsScreen(
             authController: _authController,

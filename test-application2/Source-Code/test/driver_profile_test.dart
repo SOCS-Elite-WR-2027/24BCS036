@@ -32,9 +32,27 @@ void main() {
       year: 2022,
       plateNumber: 'ka01ab1234',
       color: 'Silver',
+      fuelType: 'Hybrid',
     );
     expect(vehicle.plateNumber, 'KA01AB1234');
-    expect(repo.listVehicles('u1').length, 1);
+    expect(vehicle.fuelType, 'Hybrid');
+    expect(vehicle.isDefault, isTrue);
+
+    final second = repo.addVehicle(
+      actingUserId: 'u1',
+      make: 'Tata',
+      model: 'Nexon',
+      year: 2024,
+      plateNumber: 'ka02cd5678',
+      fuelType: 'EV',
+    );
+    expect(second.isDefault, isFalse);
+    repo.setDefaultVehicle(actingUserId: 'u1', vehicleId: second.id);
+    expect(
+      repo.listVehicles('u1').firstWhere((v) => v.id == second.id).isDefault,
+      isTrue,
+    );
+    expect(repo.listVehicles('u1').length, 2);
     expect(repo.listVehicles('u2'), isEmpty);
 
     expect(
@@ -43,6 +61,7 @@ void main() {
     );
 
     repo.removeVehicle(actingUserId: 'u1', vehicleId: vehicle.id);
+    repo.removeVehicle(actingUserId: 'u1', vehicleId: second.id);
     expect(repo.listVehicles('u1'), isEmpty);
   });
 

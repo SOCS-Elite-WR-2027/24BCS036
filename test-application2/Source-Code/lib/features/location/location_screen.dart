@@ -206,6 +206,13 @@ class _LocationScreenState extends State<LocationScreen> {
                           _gpsMessage!,
                           style: TextStyle(color: theme.colorScheme.error),
                         ),
+                        const SizedBox(height: AppTokens.spaceXs),
+                        AppButton(
+                          label: 'Retry GPS',
+                          icon: Icons.refresh,
+                          variant: AppButtonVariant.text,
+                          onPressed: _isBusy ? null : _requestGps,
+                        ),
                       ],
                     ],
                   ),
