@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_tokens.dart';
@@ -55,6 +56,11 @@ class _LocationScreenState extends State<LocationScreen> {
     _lngCtrl.dispose();
     super.dispose();
   }
+
+  static const String _dartDefineMapsKey =
+      String.fromEnvironment('MAPS_API_KEY');
+
+  bool get _hasGoogleMapsKey => _dartDefineMapsKey.trim().isNotEmpty;
 
   GeoPoint? _parsedCoords() {
     final lat = double.tryParse(_latCtrl.text.trim());
@@ -218,6 +224,55 @@ class _LocationScreenState extends State<LocationScreen> {
                   ),
                 ),
                 const SizedBox(height: AppTokens.spaceMd),
+                if (_hasGoogleMapsKey && _parsedCoords() != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppTokens.spaceMd),
+                    child: AppCard(
+                      padding: EdgeInsets.zero,
+                      child: SizedBox(
+                        height: 260,
+                        child: GoogleMap(
+                          initialCameraPosition: CameraPosition(
+                            target: LatLng(
+                              _parsedCoords()!.latitude,
+                              _parsedCoords()!.longitude,
+                            ),
+                            zoom: 15,
+                          ),
+                          myLocationEnabled: true,
+                          myLocationButtonEnabled: true,
+                          zoomControlsEnabled: true,
+                          zoomGesturesEnabled: true,
+                          markers: {
+                            Marker(
+                              markerId: const MarkerId('customer_location'),
+                              position: LatLng(
+                                _parsedCoords()!.latitude,
+                                _parsedCoords()!.longitude,
+                              ),
+                              infoWindow: InfoWindow(
+                                title: _labelCtrl.text.trim().isEmpty
+                                    ? 'Breakdown Location'
+                                    : _labelCtrl.text.trim(),
+                              ),
+                            ),
+                          },
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: AppTokens.spaceMd),
+                    child: AppCard(
+                      child: StatusBadge(
+                        label:
+                            'Google Maps SDK tile view disabled — set MAPS_API_KEY in android/local.properties or --dart-define',
+                        tone: StatusTone.warning,
+                        icon: Icons.map_outlined,
+                      ),
+                    ),
+                  ),
                 AppCard(
                   child: Form(
                     key: _formKey,
