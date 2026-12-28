@@ -7,6 +7,7 @@ import 'package:breakdown_buddy/features/location/map_links.dart';
 import 'package:breakdown_buddy/features/providers/provider_models.dart';
 import 'package:breakdown_buddy/features/safety/sos_toolkit_screen.dart';
 import 'package:breakdown_buddy/features/services/service_models.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,6 +25,32 @@ void main() {
     );
     expect(dirs.path, '/maps/dir/');
     expect(dirs.queryParameters['destination'], 'MG Road');
+  });
+
+  test('MapLinks opens Google Maps URLs in an external mobile app', () async {
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    MethodCall? launchCall;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          launchCall = call;
+          return true;
+        });
+
+    final uri = MapLinks.googleMapsSearchUri(
+      coordinates: const GeoPoint(latitude: 12.9716, longitude: 77.5946),
+    );
+    late bool opened;
+    try {
+      opened = await MapLinks.openExternal(uri);
+    } finally {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    }
+
+    expect(opened, isTrue);
+    expect(launchCall?.method, 'launch');
+    expect(launchCall?.arguments['url'], uri.toString());
+    expect(launchCall?.arguments['useWebView'], isFalse);
   });
 
   testWidgets('SosToolkitScreen builds SOS message with Google Maps link',

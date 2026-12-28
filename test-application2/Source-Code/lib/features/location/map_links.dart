@@ -38,7 +38,7 @@ abstract final class MapLinks {
     );
   }
 
-  /// Opens [uri] in a new browser tab on Web; returns false if platform
-  /// cannot launch directly (caller can fall back to copying the URL).
+  /// Opens [uri] in an external app or browser; returns false if it cannot
+  /// be launched (caller can fall back to copying the URL).
   static Future<bool> openExternal(Uri uri) => openExternalUrl(uri.toString());
 }
