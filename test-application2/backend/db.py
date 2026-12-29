@@ -13,7 +13,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-DEFAULT_DB_PATH = Path(__file__).resolve().parent / "breakdown_buddy.db"
+DEFAULT_DB_PATH = Path(
+    os.environ.get("BB_DB_PATH", "").strip()
+    or str(Path(__file__).resolve().parent / "breakdown_buddy.db")
+)
 DEFAULT_SECRET_PATH = Path(__file__).resolve().parent / ".auth_secret"
 
 VALID_ROLES = ("driver", "provider", "admin")
@@ -25,6 +28,7 @@ def utc_now() -> datetime:
 
 
 def get_connection(db_path: str | Path = DEFAULT_DB_PATH) -> sqlite3.Connection:
+    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(db_path), check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")

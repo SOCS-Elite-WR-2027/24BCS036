@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import uuid
 from http import HTTPStatus
@@ -624,9 +625,11 @@ class BackendApp:
 
 
 def make_handler(app: BackendApp) -> type[BaseHTTPRequestHandler]:
+    cors_origin = os.environ.get("BB_CORS_ORIGIN", "*").strip() or "*"
+
     class Handler(BaseHTTPRequestHandler):
         def _send_cors_headers(self) -> None:
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Origin", cors_origin)
             self.send_header(
                 "Access-Control-Allow-Headers",
                 "Authorization, Content-Type",
@@ -677,9 +680,14 @@ def make_handler(app: BackendApp) -> type[BaseHTTPRequestHandler]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    default_port = int(os.environ.get("PORT", "8081"))
+    default_host = os.environ.get(
+        "HOST",
+        "0.0.0.0" if os.environ.get("PORT") else "127.0.0.1",
+    )
     parser = argparse.ArgumentParser(description="Run BreakdownBuddy backend API server.")
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8081)
+    parser.add_argument("--host", default=default_host)
+    parser.add_argument("--port", type=int, default=default_port)
     parser.add_argument("--db-path", default=str(DEFAULT_DB_PATH))
     args = parser.parse_args(argv)
 

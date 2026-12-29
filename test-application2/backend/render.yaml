@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: breakdownbuddy-backend
+    runtime: python
+    rootDir: test-application2/backend
+    buildCommand: ""
+    startCommand: python server.py --host 0.0.0.0
+    healthCheckPath: /health
+    disk:
+      name: breakdownbuddy-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: BB_DB_PATH
+        value: /var/data/breakdown_buddy.db
+      - key: BB_AUTH_SECRET
+        generateValue: true
+      - key: BB_CORS_ORIGIN
+        value: "*"
