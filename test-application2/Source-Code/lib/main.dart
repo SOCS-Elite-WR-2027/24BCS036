@@ -115,6 +115,14 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
     return null;
   }
 
+  Future<bool?> _checkAdminProvisioned() async {
+    final client = _apiClient;
+    if (client == null) return null;
+    final res = await client.healthCheck();
+    if (!res.isOk || res.data == null) return null;
+    return res.data!['adminProvisioned'] as bool?;
+  }
+
   late final KeyValueStorage _storage =
       widget.storage ?? KeyValueStorage.platform();
 
@@ -213,6 +221,7 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
             adminPortal: true,
             currentBackendUrl: _resolvedApiBaseUrl,
             onConfigureBackendUrl: _configureBackendUrl,
+            onCheckAdminProvisioned: _checkAdminProvisioned,
           ),
       AppRoutes.register: (_) =>
           RegisterScreen(authController: _authController),

@@ -57,7 +57,18 @@ class BackendApp:
         hdrs = {k.lower(): v for k, v in (headers or {}).items()}
 
         if method == "GET" and route == "/health":
-            return HTTPStatus.OK, {"status": "ok", "database": "sqlite"}
+            conn = get_connection(self.db_path)
+            try:
+                admin_count = conn.execute(
+                    "SELECT COUNT(*) FROM users WHERE role = 'admin'"
+                ).fetchone()[0]
+            finally:
+                conn.close()
+            return HTTPStatus.OK, {
+                "status": "ok",
+                "database": "sqlite",
+                "adminProvisioned": admin_count > 0,
+            }
 
         if method == "POST" and route == "/api/auth/register":
             return self._register(body)

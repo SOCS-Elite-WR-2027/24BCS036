@@ -15,12 +15,14 @@ class LoginScreen extends StatefulWidget {
     this.adminPortal = false,
     this.currentBackendUrl,
     this.onConfigureBackendUrl,
+    this.onCheckAdminProvisioned,
   });
 
   final AuthController authController;
   final bool adminPortal;
   final String? currentBackendUrl;
   final Future<String?> Function(String url)? onConfigureBackendUrl;
+  final Future<bool?> Function()? onCheckAdminProvisioned;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -30,13 +32,24 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  bool? _adminProvisioned;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.authController.clearError();
+      if (!mounted) return;
+      widget.authController.clearError();
+      _refreshAdminStatus();
     });
+  }
+
+  Future<void> _refreshAdminStatus() async {
+    if (!widget.adminPortal || widget.onCheckAdminProvisioned == null) return;
+    final provisioned = await widget.onCheckAdminProvisioned!();
+    if (mounted) {
+      setState(() => _adminProvisioned = provisioned);
+    }
   }
 
   @override
@@ -56,6 +69,7 @@ class _LoginScreenState extends State<LoginScreen> {
         onSave: handler,
       ),
     );
+    await _refreshAdminStatus();
   }
 
   Future<void> _submit() async {
@@ -148,6 +162,27 @@ class _LoginScreenState extends State<LoginScreen> {
                                 : Icons.info_outline,
                           ),
                         ),
+                        if (widget.adminPortal &&
+                            isRemote &&
+                            _adminProvisioned == false) ...[
+                          const SizedBox(height: AppTokens.spaceSm),
+                          Container(
+                            padding: const EdgeInsets.all(AppTokens.spaceSm),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.secondaryContainer,
+                              borderRadius: BorderRadius.circular(
+                                AppTokens.radiusSm,
+                              ),
+                            ),
+                            child: Text(
+                              'No administrator account is provisioned on this backend yet. Run provision_admin.py on the server to create one.',
+                              style: TextStyle(
+                                color: theme.colorScheme.onSecondaryContainer,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: AppTokens.spaceMd),
                         AppCard(
                           padding: const EdgeInsets.all(AppTokens.spaceLg),
