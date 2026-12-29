@@ -12,9 +12,11 @@ class LoginScreen extends StatefulWidget {
   const LoginScreen({
     super.key,
     required this.authController,
+    this.adminPortal = false,
   });
 
   final AuthController authController;
+  final bool adminPortal;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -34,10 +36,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    final ok = await widget.authController.login(
-      email: _emailController.text,
-      password: _passwordController.text,
-    );
+    final ok = widget.adminPortal
+        ? await widget.authController.loginAsAdmin(
+            email: _emailController.text,
+            password: _passwordController.text,
+          )
+        : await widget.authController.login(
+            email: _emailController.text,
+            password: _passwordController.text,
+          );
     if (!mounted || !ok) return;
     final role = widget.authController.session!.role;
     Navigator.of(context).pushReplacementNamed(AppRoutes.homeForRole(role));
@@ -46,8 +53,11 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isRemote = widget.authController.isRemoteAuth;
     return Scaffold(
-      appBar: AppBar(title: const Text('Sign In')),
+      appBar: AppBar(
+        title: Text(widget.adminPortal ? 'Admin Sign In' : 'Sign In'),
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -72,7 +82,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
-                              Icons.car_repair_outlined,
+                              widget.adminPortal
+                                  ? Icons.admin_panel_settings_outlined
+                                  : Icons.car_repair_outlined,
                               size: 40,
                               color: theme.colorScheme.primary,
                             ),
@@ -80,7 +92,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: AppTokens.spaceMd),
                         Text(
-                          'Welcome back to BreakdownBuddy',
+                          widget.adminPortal
+                              ? 'Administrator Portal'
+                              : 'Welcome back to BreakdownBuddy',
                           style: theme.textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -88,18 +102,26 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: AppTokens.spaceXs),
                         Text(
-                          'Sign in to request roadside assistance or manage jobs.',
+                          widget.adminPortal
+                              ? 'Sign in with a provisioned administrator account.'
+                              : 'Sign in to request roadside assistance or manage jobs.',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: AppTokens.spaceMd),
-                        const Center(
+                        Center(
                           child: StatusBadge(
-                            label: 'Local session mode — no remote auth server configured',
-                            tone: StatusTone.warning,
-                            icon: Icons.info_outline,
+                            label: isRemote
+                                ? 'Connected to backend authentication server'
+                                : 'Local session mode — no remote auth server configured',
+                            tone: isRemote
+                                ? StatusTone.success
+                                : StatusTone.warning,
+                            icon: isRemote
+                                ? Icons.verified_user_outlined
+                                : Icons.info_outline,
                           ),
                         ),
                         const SizedBox(height: AppTokens.spaceMd),
@@ -152,12 +174,27 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                         const SizedBox(height: AppTokens.spaceMd),
-                        AppButton(
-                          label: 'Need an account? Create one',
-                          variant: AppButtonVariant.text,
-                          onPressed: () => Navigator.of(context)
-                              .pushReplacementNamed(AppRoutes.register),
-                        ),
+                        if (widget.adminPortal)
+                          AppButton(
+                            label: 'Back to standard sign in',
+                            variant: AppButtonVariant.text,
+                            onPressed: () => Navigator.of(context)
+                                .pushReplacementNamed(AppRoutes.login),
+                          )
+                        else ...[
+                          AppButton(
+                            label: 'Need an account? Create one',
+                            variant: AppButtonVariant.text,
+                            onPressed: () => Navigator.of(context)
+                                .pushReplacementNamed(AppRoutes.register),
+                          ),
+                          AppButton(
+                            label: 'Administrator Sign In',
+                            variant: AppButtonVariant.text,
+                            onPressed: () => Navigator.of(context)
+                                .pushReplacementNamed(AppRoutes.adminLogin),
+                          ),
+                        ],
                       ],
                     ),
                   ),

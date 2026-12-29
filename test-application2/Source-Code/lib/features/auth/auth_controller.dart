@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../../core/navigation/app_routes.dart';
+import '../../core/network/api_client.dart';
 import '../../core/storage/key_value_storage.dart';
 import 'auth_models.dart';
 
@@ -217,6 +218,168 @@ class _StoredAccount {
   final UserRole role;
 }
 
+/// Backend-backed [AuthRepository] using [HttpApiClient] and bearer token sessions.
+///
+/// Only the signed session token & non-sensitive metadata are persisted locally;
+/// credentials and role checks are enforced by the backend server.
+class RemoteAuthRepository implements AuthRepository {
+  RemoteAuthRepository({
+    required this.apiClient,
+    KeyValueStorage? storage,
+  }) : _storage = storage ?? MemoryKeyValueStorage();
+
+  static const String _sessionKey = 'bb_remote_session_v1';
+
+  final HttpApiClient apiClient;
+  final KeyValueStorage _storage;
+  AuthSession? _currentSession;
+
+  @override
+  Future<AuthSession> login({
+    required String email,
+    required String password,
+  }) async {
+    final res = await apiClient.postJson(
+      '/api/auth/login',
+      body: {
+        'email': email.trim().toLowerCase(),
+        'password': password,
+      },
+    );
+    if (!res.isOk || res.data == null) {
+      throw _mapError(res.error);
+    }
+    return _saveSessionFromResponse(res.data!);
+  }
+
+  @override
+  Future<AuthSession> register({
+    required String fullName,
+    required String email,
+    required String password,
+    UserRole role = UserRole.driver,
+  }) async {
+    if (role == UserRole.admin) {
+      throw const AuthException(
+        AuthErrorCode.validationError,
+        'Administrator accounts cannot be self-registered.',
+      );
+    }
+    final res = await apiClient.postJson(
+      '/api/auth/register',
+      body: {
+        'fullName': fullName.trim(),
+        'email': email.trim().toLowerCase(),
+        'password': password,
+        'role': role.name,
+      },
+    );
+    if (!res.isOk || res.data == null) {
+      throw _mapError(res.error);
+    }
+    return _saveSessionFromResponse(res.data!);
+  }
+
+  @override
+  Future<AuthSession?> restoreSession() async {
+    final raw = await _storage.read(_sessionKey);
+    if (raw == null || raw.isEmpty) return null;
+    final decoded = jsonDecode(raw) as Map<String, dynamic>;
+    final token = decoded['token'] as String?;
+    if (token == null || token.isEmpty) {
+      await _storage.delete(_sessionKey);
+      return null;
+    }
+
+    final res = await apiClient.getJson('/api/auth/me', bearerToken: token);
+    if (!res.isOk || res.data == null) {
+      await _storage.delete(_sessionKey);
+      _currentSession = null;
+      if (res.error?.statusCode == 401) {
+        throw const AuthException(
+          AuthErrorCode.sessionExpired,
+          'Your session has expired. Please sign in again.',
+        );
+      }
+      return null;
+    }
+
+    final user = res.data!['user'] as Map<String, dynamic>;
+    final session = AuthSession(
+      userId: user['userId'] as String,
+      email: user['email'] as String,
+      fullName: user['fullName'] as String,
+      role: UserRole.values.byName(user['role'] as String),
+      expiresAt: DateTime.parse(res.data!['expiresAt'] as String),
+      token: token,
+    );
+    _currentSession = session;
+    return session;
+  }
+
+  @override
+  Future<void> logout() async {
+    final token = _currentSession?.token ?? await _readStoredToken();
+    if (token != null && token.isNotEmpty) {
+      await apiClient.postJson('/api/auth/logout', bearerToken: token);
+    }
+    _currentSession = null;
+    await _storage.delete(_sessionKey);
+  }
+
+  Future<String?> _readStoredToken() async {
+    final raw = await _storage.read(_sessionKey);
+    if (raw == null || raw.isEmpty) return null;
+    final decoded = jsonDecode(raw) as Map<String, dynamic>;
+    return decoded['token'] as String?;
+  }
+
+  Future<AuthSession> _saveSessionFromResponse(Map<String, dynamic> data) async {
+    final user = data['user'] as Map<String, dynamic>;
+    final token = data['token'] as String?;
+    final session = AuthSession(
+      userId: user['userId'] as String,
+      email: user['email'] as String,
+      fullName: user['fullName'] as String,
+      role: UserRole.values.byName(user['role'] as String),
+      expiresAt: DateTime.parse(data['expiresAt'] as String),
+      token: token,
+    );
+    _currentSession = session;
+    await _storage.write(
+      _sessionKey,
+      jsonEncode({
+        'userId': session.userId,
+        'email': session.email,
+        'fullName': session.fullName,
+        'role': session.role.name,
+        'expiresAt': session.expiresAt.toIso8601String(),
+        'token': token,
+      }),
+    );
+    return session;
+  }
+
+  AuthException _mapError(ApiError? error) {
+    if (error == null) {
+      return const AuthException(
+        AuthErrorCode.networkUnavailable,
+        'Unable to reach authentication server.',
+      );
+    }
+    if (error.statusCode == 401) {
+      return AuthException(AuthErrorCode.invalidCredentials, error.message);
+    }
+    if (error.statusCode == 409) {
+      return AuthException(AuthErrorCode.duplicateAccount, error.message);
+    }
+    if (error.statusCode == 400 || error.statusCode == 403) {
+      return AuthException(AuthErrorCode.validationError, error.message);
+    }
+    return AuthException(AuthErrorCode.networkUnavailable, error.message);
+  }
+}
+
 /// Manages active authentication state and validation rules.
 class AuthController extends ChangeNotifier {
   AuthController({required this.repository});
@@ -230,6 +393,7 @@ class AuthController extends ChangeNotifier {
   bool get isAuthenticated => _session != null && !_session!.isExpired();
   bool get isBusy => _isBusy;
   String? get errorMessage => _errorMessage;
+  bool get isRemoteAuth => repository is RemoteAuthRepository;
 
   static String? validateEmail(String? value) {
     final trimmed = (value ?? '').trim();
@@ -268,6 +432,23 @@ class AuthController extends ChangeNotifier {
     } finally {
       _setBusy(false);
     }
+  }
+
+  /// Authenticates via [login] and enforces `UserRole.admin` for the Admin portal.
+  Future<bool> loginAsAdmin({
+    required String email,
+    required String password,
+  }) async {
+    final ok = await login(email: email, password: password);
+    if (!ok) return false;
+    if (_session?.role != UserRole.admin) {
+      await repository.logout();
+      _session = null;
+      _errorMessage = 'Administrator credentials required.';
+      notifyListeners();
+      return false;
+    }
+    return true;
   }
 
   Future<bool> register({

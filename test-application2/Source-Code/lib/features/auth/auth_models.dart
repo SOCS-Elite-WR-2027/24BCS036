@@ -8,6 +8,7 @@ class AuthSession {
     required this.fullName,
     required this.role,
     required this.expiresAt,
+    this.token,
   });
 
   final String userId;
@@ -15,6 +16,7 @@ class AuthSession {
   final String fullName;
   final UserRole role;
   final DateTime expiresAt;
+  final String? token;
 
   bool isExpired({DateTime? now}) => (now ?? DateTime.now()).isAfter(expiresAt);
 }

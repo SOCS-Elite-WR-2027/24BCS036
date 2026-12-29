@@ -24,3 +24,9 @@ Thumbs.db
 
 # Local phase docs (untracked from Git)
 docs/
+
+# Local backend runtime artifacts & secrets
+backend/*.db
+backend/*.db-*
+backend/.auth_secret
+backend/__pycache__/

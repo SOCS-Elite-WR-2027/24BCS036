@@ -6,6 +6,7 @@ abstract final class AppRoutes {
   static const String splash = '/';
   static const String onboarding = '/onboarding';
   static const String login = '/auth/login';
+  static const String adminLogin = '/auth/admin-login';
   static const String register = '/auth/register';
 
   // Driver group
@@ -35,6 +36,7 @@ abstract final class AppRoutes {
     splash,
     onboarding,
     login,
+    adminLogin,
     register,
   };
 

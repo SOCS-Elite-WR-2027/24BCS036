@@ -82,6 +82,11 @@ class AppRouter {
           routeName: AppRoutes.login,
           description: 'Authentication entry point.',
         ),
+      AppRoutes.adminLogin => const _PlannedScreen(
+          title: 'Admin Sign In',
+          routeName: AppRoutes.adminLogin,
+          description: 'Administrator authentication entry point.',
+        ),
       AppRoutes.register => const _PlannedScreen(
           title: 'Create Account',
           routeName: AppRoutes.register,

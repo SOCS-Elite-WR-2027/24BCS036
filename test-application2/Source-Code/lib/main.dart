@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/navigation/app_router.dart';
 import 'core/navigation/app_routes.dart';
+import 'core/network/api_client.dart';
 import 'core/storage/key_value_storage.dart';
 import 'core/theme/app_theme.dart';
 import 'features/admin/admin_dashboard_screen.dart';
@@ -53,6 +54,19 @@ class BreakdownBuddyApp extends StatefulWidget {
 }
 
 class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
+  static const String _apiBaseUrl = String.fromEnvironment('API_BASE_URL');
+  static const bool _isProduction = bool.fromEnvironment('IS_PRODUCTION');
+
+  late final ApiConfig _apiConfig = ApiConfig(
+    baseUrl: _apiBaseUrl,
+    isProduction: _isProduction,
+  );
+
+  late final HttpApiClient? _apiClient =
+      _apiConfig.isConfigured && _apiConfig.validate() == null
+          ? HttpApiClient(config: _apiConfig)
+          : null;
+
   late final KeyValueStorage _storage =
       widget.storage ?? KeyValueStorage.platform();
 
@@ -60,12 +74,20 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
       widget.onboardingStore ?? PersistentOnboardingStore(_storage);
 
   late final AuthController _authController = widget.authController ??
-      AuthController(repository: LocalAuthRepository(storage: _storage));
+      AuthController(
+        repository: _apiClient != null
+            ? RemoteAuthRepository(apiClient: _apiClient, storage: _storage)
+            : LocalAuthRepository(storage: _storage),
+      );
 
   late final DriverRepository _driverRepository =
       DriverRepository(storage: _storage);
-  late final ProviderRepository _providerRepository =
-      ProviderRepository(storage: _storage);
+  late final ProviderRepository _providerRepository = ProviderRepository(
+    storage: _storage,
+    apiClient: _apiClient,
+    tokenProvider: () => _authController.session?.token,
+    roleProvider: () => _authController.session?.role,
+  );
   late final BookingRepository _bookingRepository =
       BookingRepository(storage: _storage);
   late final EmergencyContactsRepository _contactsRepository =
@@ -106,6 +128,10 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
             onboardingStore: _onboardingStore,
           ),
       AppRoutes.login: (_) => LoginScreen(authController: _authController),
+      AppRoutes.adminLogin: (_) => LoginScreen(
+            authController: _authController,
+            adminPortal: true,
+          ),
       AppRoutes.register: (_) =>
           RegisterScreen(authController: _authController),
       AppRoutes.driverDashboard: (ctx) => DriverDashboardScreen(
