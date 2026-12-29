@@ -16,6 +16,7 @@ class LoginScreen extends StatefulWidget {
     this.currentBackendUrl,
     this.onConfigureBackendUrl,
     this.onCheckAdminProvisioned,
+    this.onBootstrapAdmin,
   });
 
   final AuthController authController;
@@ -23,6 +24,11 @@ class LoginScreen extends StatefulWidget {
   final String? currentBackendUrl;
   final Future<String?> Function(String url)? onConfigureBackendUrl;
   final Future<bool?> Function()? onCheckAdminProvisioned;
+  final Future<bool> Function({
+    required String fullName,
+    required String email,
+    required String password,
+  })? onBootstrapAdmin;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -70,6 +76,21 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
     await _refreshAdminStatus();
+  }
+
+  Future<void> _openBootstrapAdminDialog() async {
+    final handler = widget.onBootstrapAdmin;
+    if (handler == null) return;
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => _BootstrapAdminDialog(
+        authController: widget.authController,
+        onCreate: handler,
+      ),
+    );
+    if (created == true && mounted) {
+      Navigator.of(context).pushReplacementNamed(AppRoutes.adminDashboard);
+    }
   }
 
   Future<void> _submit() async {
@@ -174,12 +195,25 @@ class _LoginScreenState extends State<LoginScreen> {
                                 AppTokens.radiusSm,
                               ),
                             ),
-                            child: Text(
-                              'No administrator account is provisioned on this backend yet. Run provision_admin.py on the server to create one.',
-                              style: TextStyle(
-                                color: theme.colorScheme.onSecondaryContainer,
-                              ),
-                              textAlign: TextAlign.center,
+                            child: Column(
+                              children: [
+                                Text(
+                                  'No administrator account exists yet. Create the initial Admin ID and password to sign in.',
+                                  style: TextStyle(
+                                    color:
+                                        theme.colorScheme.onSecondaryContainer,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                if (widget.onBootstrapAdmin != null) ...[
+                                  const SizedBox(height: AppTokens.spaceXs),
+                                  AppButton(
+                                    label: 'Create Initial Admin Account',
+                                    variant: AppButtonVariant.secondary,
+                                    onPressed: _openBootstrapAdminDialog,
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         ],
@@ -538,6 +572,133 @@ class _BackendUrlDialogState extends State<_BackendUrlDialog> {
                   }
                 },
           child: Text(_saving ? 'Verifying...' : 'Verify & Save'),
+        ),
+      ],
+    );
+  }
+}
+
+class _BootstrapAdminDialog extends StatefulWidget {
+  const _BootstrapAdminDialog({
+    required this.authController,
+    required this.onCreate,
+  });
+
+  final AuthController authController;
+  final Future<bool> Function({
+    required String fullName,
+    required String email,
+    required String password,
+  }) onCreate;
+
+  @override
+  State<_BootstrapAdminDialog> createState() => _BootstrapAdminDialogState();
+}
+
+class _BootstrapAdminDialogState extends State<_BootstrapAdminDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController(text: 'System Admin');
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final ok = await widget.onCreate(
+      fullName: _nameController.text,
+      email: _emailController.text,
+      password: _passwordController.text,
+    );
+    if (!mounted) return;
+    if (ok) {
+      if (!context.mounted) return;
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() {
+        _saving = false;
+        _error = widget.authController.errorMessage ??
+            'Unable to create admin account.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Create Initial Admin Account'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Set up your administrator email and strong password (8+ chars with uppercase, lowercase, and a digit).',
+              ),
+              const SizedBox(height: AppTokens.spaceSm),
+              AppTextField(
+                label: 'Full name',
+                controller: _nameController,
+                validator: AuthController.validateName,
+              ),
+              const SizedBox(height: AppTokens.spaceSm),
+              AppTextField(
+                label: 'Admin Email',
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                validator: AuthController.validateEmail,
+              ),
+              const SizedBox(height: AppTokens.spaceSm),
+              AppTextField(
+                label: 'Password',
+                controller: _passwordController,
+                obscureText: true,
+                validator: AuthController.validatePassword,
+              ),
+              const SizedBox(height: AppTokens.spaceSm),
+              AppTextField(
+                label: 'Confirm Password',
+                controller: _confirmController,
+                obscureText: true,
+                validator: (v) => v != _passwordController.text
+                    ? 'Passwords do not match.'
+                    : null,
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: AppTokens.spaceSm),
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _submit,
+          child: Text(_saving ? 'Creating...' : 'Create & Sign In'),
         ),
       ],
     );

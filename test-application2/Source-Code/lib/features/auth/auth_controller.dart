@@ -252,6 +252,25 @@ class RemoteAuthRepository implements AuthRepository {
     return _saveSessionFromResponse(res.data!);
   }
 
+  Future<AuthSession> bootstrapAdmin({
+    required String fullName,
+    required String email,
+    required String password,
+  }) async {
+    final res = await apiClient.postJson(
+      '/api/admin/bootstrap',
+      body: {
+        'fullName': fullName.trim(),
+        'email': email.trim().toLowerCase(),
+        'password': password,
+      },
+    );
+    if (!res.isOk || res.data == null) {
+      throw _mapError(res.error);
+    }
+    return _saveSessionFromResponse(res.data!);
+  }
+
   @override
   Future<AuthSession> register({
     required String fullName,
@@ -459,6 +478,38 @@ class AuthController extends ChangeNotifier {
       return false;
     }
     return true;
+  }
+
+  /// Creates the initial administrator account when none exists on the backend.
+  Future<bool> bootstrapAdmin({
+    required String fullName,
+    required String email,
+    required String password,
+  }) async {
+    final repo = _repository;
+    if (repo is! RemoteAuthRepository) {
+      _errorMessage = 'Remote backend server is required for admin setup.';
+      notifyListeners();
+      return false;
+    }
+    _setBusy(true);
+    try {
+      _session = await repo.bootstrapAdmin(
+        fullName: fullName,
+        email: email,
+        password: password,
+      );
+      _errorMessage = null;
+      return true;
+    } on AuthException catch (e) {
+      _errorMessage = e.message;
+      return false;
+    } catch (_) {
+      _errorMessage = 'Unable to create admin account right now.';
+      return false;
+    } finally {
+      _setBusy(false);
+    }
   }
 
   Future<bool> register({

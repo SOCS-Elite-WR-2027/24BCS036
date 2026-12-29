@@ -222,6 +222,7 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
             currentBackendUrl: _resolvedApiBaseUrl,
             onConfigureBackendUrl: _configureBackendUrl,
             onCheckAdminProvisioned: _checkAdminProvisioned,
+            onBootstrapAdmin: _authController.bootstrapAdmin,
           ),
       AppRoutes.register: (_) =>
           RegisterScreen(authController: _authController),

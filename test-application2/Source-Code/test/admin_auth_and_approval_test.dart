@@ -525,4 +525,89 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Unable to reach backend server.'), findsOneWidget);
   });
+
+  testWidgets(
+      'Create Initial Admin Account dialog creates admin via backend and opens AdminDashboardScreen',
+      (tester) async {
+    final mockHttp = MockClient((req) async {
+      if (req.url.path == '/api/admin/bootstrap') {
+        final body = jsonDecode(req.body) as Map<String, dynamic>;
+        return http.Response(
+          jsonEncode({
+            'user': {
+              'userId': 'adm_boot_1',
+              'email': body['email'],
+              'fullName': body['fullName'],
+              'role': 'admin',
+            },
+            'token': 'tok_boot.sig',
+            'expiresAt':
+                DateTime.now().add(const Duration(hours: 8)).toIso8601String(),
+          }),
+          201,
+        );
+      }
+      if (req.url.path == '/api/admin/providers') {
+        return http.Response(jsonEncode({'providers': []}), 200);
+      }
+      return http.Response('{}', 404);
+    });
+
+    final client = HttpApiClient(
+      config: const ApiConfig(baseUrl: 'http://localhost:8081'),
+      httpClient: mockHttp,
+    );
+    final auth = AuthController(
+      repository: RemoteAuthRepository(apiClient: client),
+    );
+    final providers = ProviderRepository(
+      apiClient: client,
+      tokenProvider: () => auth.session?.token,
+      roleProvider: () => auth.session?.role,
+    );
+    final router = AppRouter(
+      authProvider: () => RouteAuthContext(
+        isAuthenticated: auth.isAuthenticated,
+        role: auth.session?.role,
+      ),
+      overrides: {
+        AppRoutes.adminLogin: (_) => LoginScreen(
+              authController: auth,
+              adminPortal: true,
+              onCheckAdminProvisioned: () async => false,
+              onBootstrapAdmin: auth.bootstrapAdmin,
+            ),
+        AppRoutes.adminDashboard: (_) => AdminDashboardScreen(
+              authController: auth,
+              providerRepository: providers,
+            ),
+      },
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        initialRoute: AppRoutes.adminLogin,
+        onGenerateRoute: router.onGenerateRoute,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create Initial Admin Account'), findsOneWidget);
+    await tester.ensureVisible(find.text('Create Initial Admin Account'));
+    await tester.tap(find.text('Create Initial Admin Account'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextFormField).at(3),
+      'newadmin@breakdownbuddy.local',
+    );
+    await tester.enterText(find.byType(TextFormField).at(4), 'AdminPass123!');
+    await tester.enterText(find.byType(TextFormField).at(5), 'AdminPass123!');
+    await tester.tap(find.text('Create & Sign In'));
+    await tester.pumpAndSettle();
+
+    expect(auth.isAuthenticated, isTrue);
+    expect(auth.session?.role, UserRole.admin);
+    expect(find.text('Admin Console'), findsOneWidget);
+  });
 }

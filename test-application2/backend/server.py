@@ -27,6 +27,7 @@ from db import (
     utc_now,
     verify_password,
 )
+from provision_admin import validate_admin_password
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -81,6 +82,9 @@ class BackendApp:
 
         if method == "POST" and route == "/api/auth/logout":
             return self._logout(hdrs)
+
+        if method == "POST" and route == "/api/admin/bootstrap":
+            return self._admin_bootstrap(body)
 
         if method == "GET" and route == "/api/providers":
             return self._list_providers(hdrs)
@@ -163,6 +167,81 @@ class BackendApp:
                 },
             )
         return session, None
+
+    def _admin_bootstrap(self, body: bytes) -> tuple[int, dict[str, Any]]:
+        payload = self._parse_json(body)
+        if payload is None:
+            return HTTPStatus.BAD_REQUEST, {
+                "code": "INVALID_JSON",
+                "message": "Request body must be valid JSON.",
+            }
+
+        full_name = str(payload.get("fullName", "")).strip()
+        email = str(payload.get("email", "")).strip().lower()
+        password = str(payload.get("password", ""))
+
+        if len(full_name) < 2:
+            return HTTPStatus.BAD_REQUEST, {
+                "code": "VALIDATION_ERROR",
+                "message": "Enter administrator full name.",
+            }
+        if not EMAIL_RE.match(email):
+            return HTTPStatus.BAD_REQUEST, {
+                "code": "VALIDATION_ERROR",
+                "message": "Enter a valid email address.",
+            }
+        try:
+            validate_admin_password(password)
+            password_hash = hash_password(password)
+        except ValueError as exc:
+            return HTTPStatus.BAD_REQUEST, {
+                "code": "VALIDATION_ERROR",
+                "message": str(exc),
+            }
+
+        conn = get_connection(self.db_path)
+        try:
+            admin_count = conn.execute(
+                "SELECT COUNT(*) FROM users WHERE role = 'admin'"
+            ).fetchone()[0]
+            if admin_count > 0:
+                return HTTPStatus.FORBIDDEN, {
+                    "code": "ADMIN_ALREADY_PROVISIONED",
+                    "message": "An administrator account already exists. Initial setup is disabled.",
+                }
+
+            existing = conn.execute(
+                "SELECT id FROM users WHERE email = ?",
+                (email,),
+            ).fetchone()
+            if existing is not None:
+                return HTTPStatus.CONFLICT, {
+                    "code": "DUPLICATE_ACCOUNT",
+                    "message": "An account with this email already exists.",
+                }
+
+            user_id = f"adm_{uuid.uuid4().hex[:12]}"
+            conn.execute(
+                """
+                INSERT INTO users (id, full_name, email, password_hash, role, created_at)
+                VALUES (?, ?, ?, ?, 'admin', ?)
+                """,
+                (user_id, full_name, email, password_hash, utc_now().isoformat()),
+            )
+            conn.commit()
+            token, expires_at = create_session(conn, user_id=user_id, secret=self.secret)
+            return HTTPStatus.CREATED, {
+                "user": {
+                    "userId": user_id,
+                    "email": email,
+                    "fullName": full_name,
+                    "role": "admin",
+                },
+                "token": token,
+                "expiresAt": expires_at,
+            }
+        finally:
+            conn.close()
 
     def _register(self, body: bytes) -> tuple[int, dict[str, Any]]:
         payload = self._parse_json(body)

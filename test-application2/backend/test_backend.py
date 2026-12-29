@@ -422,6 +422,40 @@ class BackendAuthAndAdminTest(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_admin_bootstrap_once_then_locked(self) -> None:
+        st, h1 = self._req("GET", "/health")
+        self.assertEqual(st, 200)
+        self.assertFalse(h1["adminProvisioned"])
+
+        st, created = self._req(
+            "POST",
+            "/api/admin/bootstrap",
+            body={
+                "fullName": "Initial Admin",
+                "email": "firstadmin@example.com",
+                "password": "AdminPass123!",
+            },
+        )
+        self.assertEqual(st, 201)
+        self.assertEqual(created["user"]["role"], "admin")
+
+        st, h2 = self._req("GET", "/health")
+        self.assertEqual(st, 200)
+        self.assertTrue(h2["adminProvisioned"])
+
+        # Second bootstrap attempt must be blocked once an admin exists.
+        st, second = self._req(
+            "POST",
+            "/api/admin/bootstrap",
+            body={
+                "fullName": "Second Admin",
+                "email": "second@example.com",
+                "password": "AdminPass123!",
+            },
+        )
+        self.assertEqual(st, 403)
+        self.assertEqual(second["code"], "ADMIN_ALREADY_PROVISIONED")
+
 
 if __name__ == "__main__":
     unittest.main()
