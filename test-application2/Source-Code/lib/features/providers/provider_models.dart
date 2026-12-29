@@ -6,7 +6,7 @@ import '../../core/storage/key_value_storage.dart';
 import '../location/location_models.dart';
 import '../services/service_models.dart';
 
-enum ProviderVerificationStatus { pending, verified, suspended }
+enum ProviderVerificationStatus { pending, verified, rejected, suspended }
 
 class ProviderProfile {
   const ProviderProfile({
@@ -167,6 +167,14 @@ class ProviderRepository extends ChangeNotifier {
     return profile;
   }
 
+  /// Reloads provider records from persistent storage (for manual refresh).
+  Future<void> refresh() async {
+    _loaded = false;
+    _providers.clear();
+    _nextId = 1;
+    await load();
+  }
+
   /// Only an administrator may change verification status.
   void setVerificationStatus({
     required bool isAdmin,
@@ -178,7 +186,12 @@ class ProviderRepository extends ChangeNotifier {
     }
     final existing = _providers[providerId];
     if (existing == null) return;
-    _providers[providerId] = existing.copyWith(verificationStatus: status);
+    // Force offline if rejected or suspended.
+    final forceOffline = status != ProviderVerificationStatus.verified;
+    _providers[providerId] = existing.copyWith(
+      verificationStatus: status,
+      isAvailable: forceOffline ? false : existing.isAvailable,
+    );
     _persist();
     notifyListeners();
   }
@@ -197,6 +210,12 @@ class ProviderRepository extends ChangeNotifier {
     final existing = _providers[providerId];
     if (existing == null || existing.ownerUserId != actingUserId) {
       throw StateError('Access denied: cannot modify another provider profile.');
+    }
+    if (isAvailable == true &&
+        existing.verificationStatus != ProviderVerificationStatus.verified) {
+      throw StateError(
+        'Unverified providers cannot go online until approved by an admin.',
+      );
     }
     _providers[providerId] = existing.copyWith(
       isAvailable: isAvailable,

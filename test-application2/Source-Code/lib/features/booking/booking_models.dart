@@ -167,6 +167,13 @@ class BookingRepository extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> refresh() async {
+    _loaded = false;
+    _requests.clear();
+    _nextId = 1;
+    await load();
+  }
+
   Future<void> _persist() async {
     final encoded = _requests.values
         .map(

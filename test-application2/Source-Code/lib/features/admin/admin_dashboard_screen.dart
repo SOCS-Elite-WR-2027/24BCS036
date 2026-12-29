@@ -138,9 +138,12 @@ class AdminDashboardScreen extends StatelessWidget {
                                     tone: p.verificationStatus ==
                                             ProviderVerificationStatus.verified
                                         ? StatusTone.success
-                                        : p.verificationStatus ==
-                                                ProviderVerificationStatus
-                                                    .suspended
+                                        : (p.verificationStatus ==
+                                                    ProviderVerificationStatus
+                                                        .suspended ||
+                                                p.verificationStatus ==
+                                                    ProviderVerificationStatus
+                                                        .rejected)
                                             ? StatusTone.danger
                                             : StatusTone.warning,
                                   ),
@@ -157,13 +160,26 @@ class AdminDashboardScreen extends StatelessWidget {
                                   if (p.verificationStatus !=
                                       ProviderVerificationStatus.verified)
                                     AppButton(
-                                      label: 'Verify',
+                                      label: 'Approve',
                                       onPressed: () => providerRepository
                                           .setVerificationStatus(
                                         isAdmin: true,
                                         providerId: p.id,
                                         status:
                                             ProviderVerificationStatus.verified,
+                                      ),
+                                    ),
+                                  if (p.verificationStatus ==
+                                      ProviderVerificationStatus.pending)
+                                    AppButton(
+                                      label: 'Reject',
+                                      variant: AppButtonVariant.secondary,
+                                      onPressed: () => providerRepository
+                                          .setVerificationStatus(
+                                        isAdmin: true,
+                                        providerId: p.id,
+                                        status:
+                                            ProviderVerificationStatus.rejected,
                                       ),
                                     ),
                                   if (p.verificationStatus !=
