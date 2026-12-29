@@ -461,6 +461,7 @@ void main() {
         home: LoginScreen(
           authController: auth,
           adminPortal: true,
+          onBootstrapAdmin: auth.bootstrapAdmin,
           onConfigureBackendUrl: (url) async {
             if (!url.startsWith('https://')) {
               return 'Production API_BASE_URL must use HTTPS.';
@@ -475,11 +476,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Unconfigured: Sign In is disabled and configuration prompt is shown.
-    expect(
-      find.text('Admin login requires a configured backend server (API_BASE_URL).'),
-      findsOneWidget,
-    );
+    // Local mode with 0 admins shows Create Initial Admin Account and URL config.
+    expect(find.text('Create Initial Admin Account'), findsOneWidget);
     expect(find.text('Configure Backend Server URL'), findsOneWidget);
 
     // Open config dialog, test validation, then save valid URL.

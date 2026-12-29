@@ -51,8 +51,14 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _refreshAdminStatus() async {
-    if (!widget.adminPortal || widget.onCheckAdminProvisioned == null) return;
-    final provisioned = await widget.onCheckAdminProvisioned!();
+    if (!widget.adminPortal) return;
+    bool? provisioned;
+    if (widget.authController.isRemoteAuth &&
+        widget.onCheckAdminProvisioned != null) {
+      provisioned = await widget.onCheckAdminProvisioned!();
+    } else {
+      provisioned = await widget.authController.isAdminProvisionedLocal();
+    }
     if (mounted) {
       setState(() => _adminProvisioned = provisioned);
     }
@@ -184,7 +190,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                         if (widget.adminPortal &&
-                            isRemote &&
                             _adminProvisioned == false) ...[
                           const SizedBox(height: AppTokens.spaceSm),
                           Container(
@@ -261,20 +266,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                 label: 'Sign In',
                                 expand: true,
                                 isLoading: widget.authController.isBusy,
-                                onPressed: (widget.adminPortal && !isRemote)
-                                    ? null
-                                    : _submit,
+                                onPressed: _submit,
                               ),
-                              if (widget.adminPortal && !isRemote) ...[
-                                const SizedBox(height: AppTokens.spaceSm),
-                                Text(
-                                  'Admin login requires a configured backend server (API_BASE_URL).',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.error,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
                               if (widget.onConfigureBackendUrl != null &&
                                   (widget.adminPortal || !isRemote)) ...[
                                 const SizedBox(height: AppTokens.spaceXs),

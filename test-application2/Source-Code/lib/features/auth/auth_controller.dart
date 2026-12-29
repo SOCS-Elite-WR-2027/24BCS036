@@ -120,6 +120,51 @@ class LocalAuthRepository implements AuthRepository {
     return _currentSession!;
   }
 
+  Future<bool> hasAdminAccount() async {
+    await _ensureLoaded();
+    return _accounts.values.any((a) => a.role == UserRole.admin);
+  }
+
+  Future<AuthSession> bootstrapAdmin({
+    required String fullName,
+    required String email,
+    required String password,
+  }) async {
+    await _ensureLoaded();
+    if (_accounts.values.any((a) => a.role == UserRole.admin)) {
+      throw const AuthException(
+        AuthErrorCode.validationError,
+        'An administrator account already exists.',
+      );
+    }
+    final normalized = email.trim().toLowerCase();
+    if (_accounts.containsKey(normalized)) {
+      throw const AuthException(
+        AuthErrorCode.duplicateAccount,
+        'An account with this email already exists.',
+      );
+    }
+    _counter++;
+    final userId = 'adm_$_counter';
+    final salt = 'local_salt_$userId';
+    _accounts[normalized] = _StoredAccount(
+      userId: userId,
+      fullName: fullName.trim(),
+      salt: salt,
+      passwordDigest: _digest(salt, password),
+      role: UserRole.admin,
+    );
+    _currentSession = AuthSession(
+      userId: userId,
+      email: normalized,
+      fullName: fullName.trim(),
+      role: UserRole.admin,
+      expiresAt: _clock().add(sessionDuration),
+    );
+    await _persist();
+    return _currentSession!;
+  }
+
   @override
   Future<AuthSession> register({
     required String fullName,
@@ -480,25 +525,39 @@ class AuthController extends ChangeNotifier {
     return true;
   }
 
-  /// Creates the initial administrator account when none exists on the backend.
+  Future<bool?> isAdminProvisionedLocal() async {
+    final repo = _repository;
+    if (repo is LocalAuthRepository) {
+      return repo.hasAdminAccount();
+    }
+    return null;
+  }
+
+  /// Creates the initial administrator account when none exists.
   Future<bool> bootstrapAdmin({
     required String fullName,
     required String email,
     required String password,
   }) async {
     final repo = _repository;
-    if (repo is! RemoteAuthRepository) {
-      _errorMessage = 'Remote backend server is required for admin setup.';
-      notifyListeners();
-      return false;
-    }
     _setBusy(true);
     try {
-      _session = await repo.bootstrapAdmin(
-        fullName: fullName,
-        email: email,
-        password: password,
-      );
+      if (repo is RemoteAuthRepository) {
+        _session = await repo.bootstrapAdmin(
+          fullName: fullName,
+          email: email,
+          password: password,
+        );
+      } else if (repo is LocalAuthRepository) {
+        _session = await repo.bootstrapAdmin(
+          fullName: fullName,
+          email: email,
+          password: password,
+        );
+      } else {
+        _errorMessage = 'Unsupported authentication repository.';
+        return false;
+      }
       _errorMessage = null;
       return true;
     } on AuthException catch (e) {
