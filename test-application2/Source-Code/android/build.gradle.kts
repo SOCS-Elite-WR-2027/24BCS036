@@ -5,10 +5,14 @@ allprojects {
     }
 }
 
-val newBuildDir: Directory =
+val customBuildDir = System.getenv("BB_ANDROID_BUILD_DIR")?.takeIf { it.isNotBlank() }
+val newBuildDir: Directory = if (customBuildDir != null) {
+    rootProject.layout.projectDirectory.dir(customBuildDir)
+} else {
     rootProject.layout.buildDirectory
         .dir("../../build")
         .get()
+}
 rootProject.layout.buildDirectory.value(newBuildDir)
 
 subprojects {
