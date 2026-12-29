@@ -28,6 +28,14 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.authController.clearError();
+    });
+  }
+
+  @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
@@ -168,8 +176,20 @@ class _LoginScreenState extends State<LoginScreen> {
                                 label: 'Sign In',
                                 expand: true,
                                 isLoading: widget.authController.isBusy,
-                                onPressed: _submit,
+                                onPressed: (widget.adminPortal && !isRemote)
+                                    ? null
+                                    : _submit,
                               ),
+                              if (widget.adminPortal && !isRemote) ...[
+                                const SizedBox(height: AppTokens.spaceSm),
+                                Text(
+                                  'Admin login requires a configured backend server (API_BASE_URL).',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.error,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
                             ],
                           ),
                         ),

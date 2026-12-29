@@ -498,6 +498,12 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void clearError() {
+    if (_errorMessage == null) return;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
   void _setBusy(bool value) {
     _isBusy = value;
     notifyListeners();

@@ -292,4 +292,153 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Verified'), findsOneWidget);
   });
+
+  testWidgets(
+      'Admin login shows error on invalid credentials, blocks non-admin, and logout clears session',
+      (tester) async {
+    var loggedOutOnServer = false;
+    final mockHttp = MockClient((req) async {
+      if (req.url.path == '/api/auth/login') {
+        final body = jsonDecode(req.body) as Map<String, dynamic>;
+        final email = body['email'] as String;
+        final password = body['password'] as String;
+        if (email == 'admin@breakdownbuddy.local' &&
+            password == 'AdminPassword123!') {
+          return http.Response(
+            jsonEncode({
+              'user': {
+                'userId': 'adm_1',
+                'email': email,
+                'fullName': 'System Admin',
+                'role': 'admin',
+              },
+              'token': 'tok_admin.sig',
+              'expiresAt':
+                  DateTime.now().add(const Duration(hours: 8)).toIso8601String(),
+            }),
+            200,
+          );
+        }
+        if (email == 'driver@example.com' && password == 'Password123!') {
+          return http.Response(
+            jsonEncode({
+              'user': {
+                'userId': 'usr_1',
+                'email': email,
+                'fullName': 'Regular Driver',
+                'role': 'driver',
+              },
+              'token': 'tok_drv.sig',
+              'expiresAt':
+                  DateTime.now().add(const Duration(hours: 8)).toIso8601String(),
+            }),
+            200,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'code': 'INVALID_CREDENTIALS',
+            'message': 'Invalid email or password.',
+          }),
+          401,
+        );
+      }
+      if (req.url.path == '/api/admin/providers') {
+        return http.Response(jsonEncode({'providers': []}), 200);
+      }
+      if (req.url.path == '/api/auth/logout') {
+        loggedOutOnServer = true;
+        return http.Response(jsonEncode({'status': 'logged_out'}), 200);
+      }
+      return http.Response('{}', 404);
+    });
+
+    final client = HttpApiClient(
+      config: const ApiConfig(baseUrl: 'http://localhost:8081'),
+      httpClient: mockHttp,
+    );
+    final auth = AuthController(
+      repository: RemoteAuthRepository(apiClient: client),
+    );
+    final providers = ProviderRepository(
+      apiClient: client,
+      tokenProvider: () => auth.session?.token,
+      roleProvider: () => auth.session?.role,
+    );
+
+    final router = AppRouter(
+      authProvider: () => RouteAuthContext(
+        isAuthenticated: auth.isAuthenticated,
+        role: auth.session?.role,
+      ),
+      overrides: {
+        AppRoutes.login: (_) => LoginScreen(authController: auth),
+        AppRoutes.adminLogin: (_) =>
+            LoginScreen(authController: auth, adminPortal: true),
+        AppRoutes.adminDashboard: (_) => AdminDashboardScreen(
+              authController: auth,
+              providerRepository: providers,
+            ),
+      },
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        initialRoute: AppRoutes.adminLogin,
+        onGenerateRoute: router.onGenerateRoute,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Invalid password shows server error
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'admin@breakdownbuddy.local',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'WrongPass123!',
+    );
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invalid email or password.'), findsOneWidget);
+    expect(auth.isAuthenticated, isFalse);
+
+    // 2. Normal driver user blocked from Admin portal
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'driver@example.com',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'Password123!',
+    );
+    await tester.ensureVisible(find.text('Sign In'));
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Administrator credentials required.'), findsOneWidget);
+    expect(auth.isAuthenticated, isFalse);
+
+    // 3. Valid admin logs in -> Admin Console -> Logout clears session
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'admin@breakdownbuddy.local',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'AdminPassword123!',
+    );
+    await tester.ensureVisible(find.text('Sign In'));
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Admin Console'), findsOneWidget);
+    expect(auth.isAuthenticated, isTrue);
+
+    loggedOutOnServer = false;
+    await tester.tap(find.byTooltip('Sign out'));
+    await tester.pumpAndSettle();
+    expect(auth.isAuthenticated, isFalse);
+    expect(loggedOutOnServer, isTrue);
+    expect(find.text('Welcome back to BreakdownBuddy'), findsOneWidget);
+  });
 }

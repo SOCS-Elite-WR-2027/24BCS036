@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/navigation/app_router.dart';
@@ -57,8 +58,23 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
   static const String _apiBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const bool _isProduction = bool.fromEnvironment('IS_PRODUCTION');
 
+  late final String _resolvedApiBaseUrl = _resolveApiBaseUrl();
+
+  String _resolveApiBaseUrl() {
+    final configured = _apiBaseUrl.trim();
+    if (configured.isNotEmpty) return configured;
+    // In local web development (never in production or Android builds),
+    // automatically connect to the local backend API on port 8081.
+    if (!_isProduction &&
+        kIsWeb &&
+        (Uri.base.host == 'localhost' || Uri.base.host == '127.0.0.1')) {
+      return 'http://127.0.0.1:8081';
+    }
+    return '';
+  }
+
   late final ApiConfig _apiConfig = ApiConfig(
-    baseUrl: _apiBaseUrl,
+    baseUrl: _resolvedApiBaseUrl,
     isProduction: _isProduction,
   );
 
