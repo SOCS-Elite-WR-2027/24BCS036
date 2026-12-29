@@ -441,4 +441,88 @@ void main() {
     expect(loggedOutOnServer, isTrue);
     expect(find.text('Welcome back to BreakdownBuddy'), findsOneWidget);
   });
+
+  testWidgets(
+      'Admin login validates empty/invalid fields, handles backend connection failure, and configures backend URL',
+      (tester) async {
+    final offlineHttp = MockClient((_) async {
+      throw Exception('Connection refused');
+    });
+    final offlineClient = HttpApiClient(
+      config: const ApiConfig(baseUrl: 'http://localhost:8081'),
+      httpClient: offlineHttp,
+    );
+    final auth = AuthController(
+      repository: LocalAuthRepository(),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(
+          authController: auth,
+          adminPortal: true,
+          onConfigureBackendUrl: (url) async {
+            if (!url.startsWith('https://')) {
+              return 'Production API_BASE_URL must use HTTPS.';
+            }
+            auth.setRepository(
+              RemoteAuthRepository(apiClient: offlineClient),
+            );
+            return null;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Unconfigured: Sign In is disabled and configuration prompt is shown.
+    expect(
+      find.text('Admin login requires a configured backend server (API_BASE_URL).'),
+      findsOneWidget,
+    );
+    expect(find.text('Configure Backend Server URL'), findsOneWidget);
+
+    // Open config dialog, test validation, then save valid URL.
+    await tester.ensureVisible(find.text('Configure Backend Server URL'));
+    await tester.tap(find.text('Configure Backend Server URL'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).last, 'http://127.0.0.1:8081');
+    await tester.tap(find.text('Verify & Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Production API_BASE_URL must use HTTPS.'), findsOneWidget);
+
+    await tester.enterText(
+      find.byType(TextField).last,
+      'https://api.breakdownbuddy.example.com',
+    );
+    await tester.tap(find.text('Verify & Save'));
+    await tester.pumpAndSettle();
+
+    // Empty fields validation
+    await tester.ensureVisible(find.text('Sign In'));
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Email is required.'), findsOneWidget);
+    expect(find.text('Password is required.'), findsOneWidget);
+
+    // Invalid email validation
+    await tester.enterText(find.byType(TextFormField).at(0), 'not-an-email');
+    await tester.enterText(find.byType(TextFormField).at(1), 'AdminPass123!');
+    await tester.ensureVisible(find.text('Sign In'));
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a valid email address.'), findsOneWidget);
+
+    // Backend connection failure shows honest error
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'admin@breakdownbuddy.local',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'AdminPass123!');
+    await tester.ensureVisible(find.text('Sign In'));
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unable to reach backend server.'), findsOneWidget);
+  });
 }

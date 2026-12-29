@@ -13,10 +13,14 @@ class LoginScreen extends StatefulWidget {
     super.key,
     required this.authController,
     this.adminPortal = false,
+    this.currentBackendUrl,
+    this.onConfigureBackendUrl,
   });
 
   final AuthController authController;
   final bool adminPortal;
+  final String? currentBackendUrl;
+  final Future<String?> Function(String url)? onConfigureBackendUrl;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -42,6 +46,18 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  Future<void> _openBackendConfigDialog() async {
+    final handler = widget.onConfigureBackendUrl;
+    if (handler == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => _BackendUrlDialog(
+        initialUrl: widget.currentBackendUrl ?? '',
+        onSave: handler,
+      ),
+    );
+  }
+
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final ok = widget.adminPortal
@@ -61,7 +77,6 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isRemote = widget.authController.isRemoteAuth;
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.adminPortal ? 'Admin Sign In' : 'Sign In'),
@@ -73,6 +88,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: ListenableBuilder(
               listenable: widget.authController,
               builder: (context, _) {
+                final isRemote = widget.authController.isRemoteAuth;
                 final error = widget.authController.errorMessage;
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(AppTokens.spaceLg),
@@ -188,6 +204,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                     color: theme.colorScheme.error,
                                   ),
                                   textAlign: TextAlign.center,
+                                ),
+                              ],
+                              if (widget.onConfigureBackendUrl != null &&
+                                  (widget.adminPortal || !isRemote)) ...[
+                                const SizedBox(height: AppTokens.spaceXs),
+                                AppButton(
+                                  label: isRemote
+                                      ? 'Change Backend Server URL'
+                                      : 'Configure Backend Server URL',
+                                  variant: AppButtonVariant.text,
+                                  onPressed: _openBackendConfigDialog,
                                 ),
                               ],
                             ],
@@ -392,6 +419,92 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _BackendUrlDialog extends StatefulWidget {
+  const _BackendUrlDialog({
+    required this.initialUrl,
+    required this.onSave,
+  });
+
+  final String initialUrl;
+  final Future<String?> Function(String url) onSave;
+
+  @override
+  State<_BackendUrlDialog> createState() => _BackendUrlDialogState();
+}
+
+class _BackendUrlDialogState extends State<_BackendUrlDialog> {
+  late final TextEditingController _urlController =
+      TextEditingController(text: widget.initialUrl);
+  String? _dialogError;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Configure Backend Server'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Enter your deployed BreakdownBuddy backend URL (HTTPS in production).',
+          ),
+          const SizedBox(height: AppTokens.spaceSm),
+          TextField(
+            controller: _urlController,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(
+              labelText: 'API_BASE_URL',
+              hintText: 'https://your-backend.onrender.com',
+            ),
+          ),
+          if (_dialogError != null) ...[
+            const SizedBox(height: AppTokens.spaceSm),
+            Text(
+              _dialogError!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _saving
+              ? null
+              : () async {
+                  setState(() {
+                    _saving = true;
+                    _dialogError = null;
+                  });
+                  final err = await widget.onSave(_urlController.text.trim());
+                  if (!mounted) return;
+                  if (err == null) {
+                    if (!context.mounted) return;
+                    Navigator.of(context).pop();
+                  } else {
+                    setState(() {
+                      _saving = false;
+                      _dialogError = err;
+                    });
+                  }
+                },
+          child: Text(_saving ? 'Verifying...' : 'Verify & Save'),
+        ),
+      ],
     );
   }
 }

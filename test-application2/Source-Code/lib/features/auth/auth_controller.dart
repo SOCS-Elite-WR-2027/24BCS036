@@ -382,12 +382,22 @@ class RemoteAuthRepository implements AuthRepository {
 
 /// Manages active authentication state and validation rules.
 class AuthController extends ChangeNotifier {
-  AuthController({required this.repository});
+  AuthController({required AuthRepository repository})
+      // ignore: prefer_initializing_formals
+      : _repository = repository;
 
-  final AuthRepository repository;
+  AuthRepository _repository;
+  AuthRepository get repository => _repository;
   AuthSession? _session;
   bool _isBusy = false;
   String? _errorMessage;
+
+  void setRepository(AuthRepository next) {
+    _repository = next;
+    _session = null;
+    _errorMessage = null;
+    notifyListeners();
+  }
 
   AuthSession? get session => _session;
   bool get isAuthenticated => _session != null && !_session!.isExpired();

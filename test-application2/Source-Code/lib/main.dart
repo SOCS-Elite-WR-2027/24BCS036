@@ -57,10 +57,11 @@ class BreakdownBuddyApp extends StatefulWidget {
 class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
   static const String _apiBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const bool _isProduction = bool.fromEnvironment('IS_PRODUCTION');
+  static const String _backendUrlStorageKey = 'bb_api_base_url_v1';
 
-  late final String _resolvedApiBaseUrl = _resolveApiBaseUrl();
+  late String _resolvedApiBaseUrl = _resolveInitialApiBaseUrl();
 
-  String _resolveApiBaseUrl() {
+  String _resolveInitialApiBaseUrl() {
     final configured = _apiBaseUrl.trim();
     if (configured.isNotEmpty) return configured;
     // In local web development (never in production or Android builds),
@@ -73,15 +74,46 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
     return '';
   }
 
-  late final ApiConfig _apiConfig = ApiConfig(
+  late ApiConfig _apiConfig = ApiConfig(
     baseUrl: _resolvedApiBaseUrl,
     isProduction: _isProduction,
   );
 
-  late final HttpApiClient? _apiClient =
+  late HttpApiClient? _apiClient =
       _apiConfig.isConfigured && _apiConfig.validate() == null
           ? HttpApiClient(config: _apiConfig)
           : null;
+
+  Future<String?> _configureBackendUrl(String rawUrl) async {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) {
+      return 'Enter a valid backend URL.';
+    }
+    final nextConfig = ApiConfig(
+      baseUrl: trimmed,
+      isProduction: _isProduction,
+    );
+    final validationError = nextConfig.validate();
+    if (validationError != null) {
+      return validationError;
+    }
+    final nextClient = HttpApiClient(config: nextConfig);
+    final health = await nextClient.healthCheck();
+    if (!health.isOk) {
+      return health.error?.message ?? 'Unable to reach backend server.';
+    }
+    await _storage.write(_backendUrlStorageKey, trimmed);
+    setState(() {
+      _resolvedApiBaseUrl = trimmed;
+      _apiConfig = nextConfig;
+      _apiClient = nextClient;
+    });
+    _authController.setRepository(
+      RemoteAuthRepository(apiClient: nextClient, storage: _storage),
+    );
+    _providerRepository.setApiClient(nextClient);
+    return null;
+  }
 
   late final KeyValueStorage _storage =
       widget.storage ?? KeyValueStorage.platform();
@@ -91,9 +123,12 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
 
   late final AuthController _authController = widget.authController ??
       AuthController(
-        repository: _apiClient != null
-            ? RemoteAuthRepository(apiClient: _apiClient, storage: _storage)
-            : LocalAuthRepository(storage: _storage),
+        repository: () {
+          final client = _apiClient;
+          return client != null
+              ? RemoteAuthRepository(apiClient: client, storage: _storage)
+              : LocalAuthRepository(storage: _storage);
+        }(),
       );
 
   late final DriverRepository _driverRepository =
@@ -129,6 +164,31 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
             isAuthenticated: _authController.isAuthenticated,
             role: _authController.session?.role,
             onBeforeResolve: () async {
+              if (_resolvedApiBaseUrl.isEmpty) {
+                final savedUrl =
+                    (await _storage.read(_backendUrlStorageKey))?.trim() ?? '';
+                if (savedUrl.isNotEmpty) {
+                  final savedCfg = ApiConfig(
+                    baseUrl: savedUrl,
+                    isProduction: _isProduction,
+                  );
+                  if (savedCfg.validate() == null) {
+                    final client = HttpApiClient(config: savedCfg);
+                    _resolvedApiBaseUrl = savedUrl;
+                    _apiConfig = savedCfg;
+                    _apiClient = client;
+                    if (widget.authController == null) {
+                      _authController.setRepository(
+                        RemoteAuthRepository(
+                          apiClient: client,
+                          storage: _storage,
+                        ),
+                      );
+                    }
+                    _providerRepository.setApiClient(client);
+                  }
+                }
+              }
               await _authController.restore();
               await _driverRepository.load();
               await _providerRepository.load();
@@ -143,10 +203,16 @@ class _BreakdownBuddyAppState extends State<BreakdownBuddyApp> {
       AppRoutes.onboarding: (_) => OnboardingScreen(
             onboardingStore: _onboardingStore,
           ),
-      AppRoutes.login: (_) => LoginScreen(authController: _authController),
+      AppRoutes.login: (_) => LoginScreen(
+            authController: _authController,
+            currentBackendUrl: _resolvedApiBaseUrl,
+            onConfigureBackendUrl: _configureBackendUrl,
+          ),
       AppRoutes.adminLogin: (_) => LoginScreen(
             authController: _authController,
             adminPortal: true,
+            currentBackendUrl: _resolvedApiBaseUrl,
+            onConfigureBackendUrl: _configureBackendUrl,
           ),
       AppRoutes.register: (_) =>
           RegisterScreen(authController: _authController),

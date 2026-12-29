@@ -92,9 +92,14 @@ class ProviderRepository extends ChangeNotifier {
 
   static const String _storageKey = 'bb_providers_v1';
   final KeyValueStorage _storage;
-  final HttpApiClient? apiClient;
+  HttpApiClient? apiClient;
   final String? Function()? tokenProvider;
   final UserRole? Function()? roleProvider;
+
+  void setApiClient(HttpApiClient? next) {
+    apiClient = next;
+    notifyListeners();
+  }
   final Map<String, ProviderProfile> _providers = {};
   int _nextId = 1;
   bool _loaded = false;
